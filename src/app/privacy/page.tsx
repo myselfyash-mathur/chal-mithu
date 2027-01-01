@@ -27,6 +27,7 @@ export default function PrivacyPage() {
             <li>Place ratings, reviews and opening hours, where shown: <span translate="no">Google Maps</span>.</li>
             <li>Other places: <a href="https://www.geoapify.com/" {...OUT}>Geoapify</a>, © <a href="https://www.openstreetmap.org/copyright" {...OUT}>OpenStreetMap contributors</a>.</li>
             <li>City list: <a href="https://www.geonames.org/" {...OUT}>GeoNames</a>, <a href="https://creativecommons.org/licenses/by/4.0/" {...OUT}>CC BY 4.0</a>, shortened and with some names updated.</li>
+            <li>City areas: <a href="https://whosonfirst.org/docs/licenses/" {...OUT}>Who&apos;s On First</a>, checked against the All India Pincode Directory (Department of Posts, <a href="https://www.data.gov.in/" {...OUT}>data.gov.in</a>, under the Government Open Data License, India). Shortened and with some names tidied.</li>
           </ul>
           <p className="mt-5 max-w-prose text-ink-soft">BookMyShow, District, Swiggy, Instamart and Blinkit are trademarks of their owners. We name them only to say where a link goes. They don&apos;t sponsor, endorse or run this site, and we earn nothing from the links.</p>
         </section>

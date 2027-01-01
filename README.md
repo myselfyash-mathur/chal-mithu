@@ -58,7 +58,7 @@ worker.ts          the front door: security headers, limits, daily clean-up
 src/app            pages, API routes, server actions
 src/components     interface (ui/ holds the shadcn-style parts)
 src/lib/contracts  Zod schemas
-src/lib/catalog    cities (about 2,000, from GeoNames), kinds of outing, ideas for home (the seed data)
+src/lib/catalog    cities (about 2,000, from GeoNames), their areas (about 10,800), kinds of outing, ideas for home (the seed data)
 src/lib/engine     scoring and plan building, pure functions
 src/lib/providers  one adapter per external source
 src/lib/http       safe outbound requests, breaker, timeouts

@@ -85,19 +85,19 @@ test("chooses nothing for people, and asks for each answer", async ({ page }) =>
 
 test("shuffles and refines without starting again", async ({ page }) => {
   await planFor(page);
-  const options = page.getByRole("radio");
+  const options = page.locator("main").getByRole("radio");
   await expect(page.locator("article")).toBeVisible();
   const before = await options.locator("xpath=..").allInnerTexts();
   await page.getByRole("button", { name: "Shuffle" }).click();
   await expect.poll(async () => (await options.locator("xpath=..").allInnerTexts()).join()).not.toBe(before.join());
 
-  await page.getByRole("button", { name: "Refine" }).click();
+  await page.getByRole("button", { name: "Change city or area" }).click();
   const sheet = page.getByRole("dialog", { name: "Change the plan" });
   await expect(sheet).toBeVisible();
   await axe(page);
   await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();
-  await page.getByRole("button", { name: "Refine" }).click();
+  await page.getByRole("button", { name: "Change city or area" }).click();
   await sheet.getByRole("radio", { name: "Indoor", exact: true }).check();
   await sheet.getByRole("button", { name: "Update the plan" }).click();
   await expect(page.getByText("It's indoor, as you asked.")).toBeVisible();
@@ -195,12 +195,12 @@ test("changes city after a search, and starts fresh from the home page", async (
 
 test("plans what was asked for, and downloads it as a PDF", async ({ page }) => {
   await planFor(page);
-  await page.getByRole("button", { name: "Refine" }).click();
+  await page.getByRole("button", { name: "Change city or area" }).click();
   const sheet = page.getByRole("dialog");
   await sheet.getByText("Pick exact activities").click();
   await sheet.getByRole("checkbox", { name: "Bowling" }).check();
   await sheet.getByRole("button", { name: "Update the plan" }).click();
-  await expect(page.getByRole("heading", { level: 2 })).toContainText("Bowling, then");
+  await expect(page.locator("article h2")).toContainText("Bowling, then");
   const file = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download PDF" }).click();
   const got = await file;
@@ -219,7 +219,12 @@ test("finds any Indian city from the dropdown, by keyboard", async ({ page }) =>
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   await expect(box).toHaveValue("Visakhapatnam, Andhra Pradesh");
-  await expect(page.getByText("Starting from the centre of Visakhapatnam.")).toBeVisible();
+  await expect(page.getByRole("radio", { name: "City centre" })).toBeVisible();
+  const area = page.getByRole("combobox", { name: "Search for an area" });
+  await area.fill("gaju");
+  await page.keyboard.press("Enter");
+  await expect(area).toHaveValue(/^Gaju/);
+  await axe(page);
   await expect(page.getByRole("button", { name: "Continue" })).toBeDisabled();
   await page.getByLabel("One more").click();
   await expect(page.getByRole("button", { name: "Continue" })).toBeEnabled();
@@ -233,7 +238,7 @@ test("uses a rough location only when asked, and rounds it first", async ({ page
   await page.goto("/plan");
   await page.getByLabel("One more").click();
   await page.getByRole("button", { name: "Use my location" }).click();
-  await expect(page.getByText("Starting from your location, Udaipur.")).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Near me" })).toBeChecked();
   const sent = page.waitForRequest("**/api/recommendations");
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("checkbox", { name: /Easygoing/ }).check();
@@ -254,4 +259,68 @@ test("credits TMDB with its own logo, smaller than ours", async ({ page }) => {
   const [tmdb, ours] = [await logo.boundingBox(), await page.getByRole("link", { name: "Chal Mitthu" }).boundingBox()];
   expect(tmdb!.width * tmdb!.height).toBeLessThan(ours!.width * ours!.height);
   await axe(page);
+});
+
+test("offers every area of a city, and plans from the one picked", async ({ page }) => {
+  await page.goto("/plan");
+  await page.getByLabel("One more").click();
+  await pick(page, "Jaipur");
+  const area = page.getByRole("combobox", { name: "Search for an area" });
+  await area.click();
+  expect(await page.getByRole("option").count()).toBeGreaterThan(60);
+  // The open list must be clear of the bar at the bottom.
+  const [list, bar] = [await page.getByRole("listbox", { name: "Areas" }).boundingBox(), await page.getByRole("button", { name: "Continue" }).boundingBox()];
+  expect(list!.y + Math.min(list!.height, 200)).toBeLessThan(bar!.y);
+  await axe(page);
+  await area.fill("jhotw");
+  await page.getByRole("option", { name: "Jhotwara" }).click();
+  await expect(page.getByRole("button", { name: "Continue" })).toBeEnabled();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("checkbox", { name: /Easygoing/ }).check();
+  await pick(page, "Most", "Take it easy", "Catch up");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await pick(page, "₹1,000", "Right now", "4 hours", "5 km", "Either");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByText("2 people near Jhotwara, Jaipur")).toBeVisible();
+  await page.getByRole("button", { name: "Make our plan" }).click();
+  await expect(page.getByText("2 people near Jhotwara, Jaipur")).toBeVisible();
+});
+
+test("browses everything that fits from the side menu", async ({ page, isMobile, problems }) => {
+  await planFor(page);
+  const title = page.locator("article h2");
+  await expect(title).toBeVisible();
+  const before = await title.innerText();
+  const menu = isMobile ? page.getByRole("dialog", { name: "More options" }) : page.getByRole("complementary", { name: "More options" });
+  const open = async () => { if (isMobile) await page.getByRole("button", { name: /More options/ }).click(); };
+  await open();
+  await expect(menu).toBeVisible();
+  await axe(page);
+  const things = menu.getByRole("region", { name: "Things to do" }).getByRole("listitem");
+  const all = await things.count();
+  expect(all).toBeGreaterThan(5);
+  await menu.getByRole("checkbox", { name: "Explore" }).check();
+  await expect.poll(() => things.count()).toBeLessThan(all);
+  await expect(menu.getByText(new RegExp(`^\\d+ of ${all}$`))).toBeVisible();
+  await menu.getByRole("button", { name: "Clear filters" }).click();
+  await menu.getByRole("button", { name: /^Museum visit|^Old city walk/ }).first().click();
+  await expect(title).toHaveText(/^(Museum visit|Old city walk), then/);
+  if (isMobile) await expect(menu).toBeHidden();
+  await open();
+  await menu.getByRole("region", { name: "Then eat" }).getByRole("button", { name: /Dessert stop/ }).click();
+  await expect(title).toHaveText(/then dessert stop$/);
+  expect(await noSidewaysScroll(page)).toBe(true);
+  await axe(page);
+
+  // A failed swap keeps the plan that was there.
+  await page.route("**/api/recommendations", (r) => r.fulfill({ status: 429, json: { error: { code: "rate_limited", message: "Too many requests. Wait a minute, then try again.", requestId: "x" } } }));
+  await open();
+  await menu.getByRole("button", { name: /^Movie/ }).click();
+  await expect(page.getByText("Too many requests.", { exact: false })).toBeVisible();
+  await expect(title).toHaveText(/then dessert stop$/);
+  await page.unroute("**/api/recommendations");
+  problems.length = 0; // Chromium logs the 429 we caused on purpose.
+  await open();
+  await menu.getByRole("button", { name: "Back to our top picks" }).click();
+  await expect(title).toHaveText(before);
 });

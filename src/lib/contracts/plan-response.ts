@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { KindSchema, ProviderIdSchema } from "./enums";
+import { ActivityKindSchema, FoodKindSchema, KindSchema, ProviderIdSchema } from "./enums";
 import { LinkSchema } from "./link";
 import { TitleSchema } from "./watch";
 
@@ -66,11 +66,16 @@ export const PlanOptionSchema = z.strictObject({
 });
 export type PlanOption = z.infer<typeof PlanOptionSchema>;
 
+/** Everything that fits the answers, not only the plans shown: the side menu. Best first. */
+export const ChoiceSchema = z.strictObject({ kind: ActivityKindSchema, score: z.int().min(0).max(100), foods: z.array(FoodKindSchema).min(1).max(11) });
+export type PlanChoice = z.infer<typeof ChoiceSchema>;
+
 export const NOTICES = ["ideas_only", "provider_down", "closed_swapped", "shuffle_looped", "want_no_fit", "no_match"] as const;
 export const PlanResponseSchema = z.strictObject({
   planId: z.uuid(),
   generatedAt: z.iso.datetime(),
   options: z.array(PlanOptionSchema).max(3),
+  choices: z.array(ChoiceSchema).max(24),
   notices: z.array(z.enum(NOTICES)),
   attributions: z.array(z.enum(["google", "geoapify", "tmdb"])),
   canSave: z.boolean(),

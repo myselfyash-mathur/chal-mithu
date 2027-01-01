@@ -21,6 +21,16 @@ async function post<T>(path: "/api/recommendations" | "/api/plans" | "/api/stay-
   }
   return json as T;
 }
+/** One city's areas, or null if they couldn't be loaded. */
+export async function getAreas(city: string): Promise<string | null> {
+  try {
+    const res = await fetch(`/api/areas/${encodeURIComponent(city)}`, { signal: AbortSignal.timeout(10_000) });
+    const json = res.ok ? ((await res.json()) as { areas?: unknown }) : null;
+    return typeof json?.areas === "string" ? json.areas : null;
+  } catch {
+    return null;
+  }
+}
 export const postPlan = (body: PlanRequestInput) => post<PlanResponse>("/api/recommendations", body);
 export const postStayIn = (body: StayInInput) => post<StayInResponse>("/api/stay-in", body);
 export const savePlan = (planId: string, optionId: string) => post<{ id: string }>("/api/plans", { planId, optionId });

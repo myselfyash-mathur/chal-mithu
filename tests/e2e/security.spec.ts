@@ -90,6 +90,13 @@ test("ignores internal headers, other hosts and odd methods", async ({ request, 
   expect((await request.post(url, { data: { ...body, city: "surat-gj", locality: "centre" }, headers: { origin: baseURL! } })).status()).toBe(200);
 });
 
+test("the area list only answers for known cities", async ({ request }) => {
+  const ok = await request.get("/api/areas/jaipur");
+  expect(await ok.json()).toEqual({ areas: expect.stringContaining("Jhotwara|") });
+  expect(ok.headers()["content-security-policy"]).toBe("default-src 'none'");
+  for (const c of ["nowhere", "__proto__", "..%2F..%2Fetc", "x".repeat(300)]) expect((await request.get(`/api/areas/${c}`)).status()).toBe(404);
+});
+
 test("static files carry security headers and no image optimiser is exposed", async ({ request }) => {
   const svg = await request.get("/brand/tmdb.svg");
   expect(svg.headers()["x-content-type-options"]).toBe("nosniff");

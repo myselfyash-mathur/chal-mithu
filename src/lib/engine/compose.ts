@@ -2,7 +2,7 @@ import { ACTIVITIES, FOODS, visitMinutes } from "@/lib/catalog/kinds";
 import { getCity } from "@/lib/catalog/cities";
 import { ACTIVITY_KINDS, FOOD_KINDS, type ActivityKind, type FoodKind, type Kind } from "@/lib/contracts/enums";
 import type { PlanRequest } from "@/lib/contracts/plan-request";
-import type { Breakdown } from "@/lib/contracts/plan-response";
+import type { Breakdown, PlanChoice } from "@/lib/contracts/plan-response";
 import { driveEstimate, istMinutes, leaveAt, typicalKm } from "./clock";
 import { scoreKind, withinHours } from "./score";
 
@@ -23,6 +23,19 @@ function nudge(kind: string, shuffle: number): number {
 }
 
 type Composed = { drafts: Draft[]; looped: boolean; wantMissed: boolean };
+
+/** Every activity that fits, with the meals that can follow it. Ignores what was asked for and what was already shown. */
+export function choicesFor(r: PlanRequest, now: Date, closed: ReadonlySet<Kind> = new Set()): PlanChoice[] {
+  const { pairs } = pairUp({ ...r, shuffle: 0 }, now, new Set([...closed, ...(getCity(r.city).notHere ?? [])]), []);
+  const byActivity = new Map<ActivityKind, PlanChoice>();
+  for (const p of pairs) {
+    const c = byActivity.get(p.activity.kind);
+    if (c) c.foods.push(p.food.kind);
+    else byActivity.set(p.activity.kind, { kind: p.activity.kind, score: Math.round(Math.min(1, Math.max(0, p.score)) * 100), foods: [p.food.kind] });
+  }
+  return [...byActivity.values()];
+}
+
 export function compose(r: PlanRequest, now: Date, closed: ReadonlySet<Kind> = new Set()): Composed {
   const attempt = (want: readonly ActivityKind[], exclude: readonly Kind[]) => build(r, now, new Set([...closed, ...exclude, ...(getCity(r.city).notHere ?? [])]), want);
   const fresh = attempt(r.want, r.exclude);
@@ -33,10 +46,11 @@ export function compose(r: PlanRequest, now: Date, closed: ReadonlySet<Kind> = n
     if (again.length) return { drafts: again, looped: true, wantMissed: false };
   }
   // What they asked for can't work tonight. Say so, and offer what can.
-  return r.want.length ? { drafts: attempt([], r.exclude), looped: false, wantMissed: true } : { drafts: [], looped: false, wantMissed: false };
+  return r.want.length || r.eat ? { drafts: build({ ...r, eat: undefined }, now, new Set([...closed, ...r.exclude, ...(getCity(r.city).notHere ?? [])]), []), looped: false, wantMissed: true } : { drafts: [], looped: false, wantMissed: false };
 }
 
-function build(r: PlanRequest, now: Date, skip: ReadonlySet<Kind>, want: readonly ActivityKind[]): Draft[] {
+/** All workable pairs of activity and meal, best first. */
+function pairUp(r: PlanRequest, now: Date, skip: ReadonlySet<Kind>, want: readonly ActivityKind[]) {
   const start = istMinutes(leaveAt(now, r.startsIn));
   const travelMinutes = driveEstimate(typicalKm(r));
   const windowMinutes = r.durationHours * 60;
@@ -69,6 +83,13 @@ function build(r: PlanRequest, now: Date, skip: ReadonlySet<Kind>, want: readonl
       return [{ activity, food, score: activity.total * 0.65 + food.total * 0.35 - clash - over }];
     });
   }).sort((x, y) => y.score - x.score);
+  return { activities, pairs };
+}
+
+function build(r: PlanRequest, now: Date, skip: ReadonlySet<Kind>, want: readonly ActivityKind[]): Draft[] {
+  const all = pairUp(r, now, skip, want);
+  const { activities } = all;
+  const pairs = r.eat ? all.pairs.filter((p) => p.food.kind === r.eat) : all.pairs;
 
   const picked: typeof pairs = [];
   for (const freshFood of [true, false])

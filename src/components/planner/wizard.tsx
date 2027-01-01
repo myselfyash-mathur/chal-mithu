@@ -25,7 +25,7 @@ export function Wizard() {
   const blocked = missing(draft, step);
 
   return (
-    <form className="pb-6" onSubmit={(e) => {
+    <form className="mx-auto max-w-2xl pb-6" onSubmit={(e) => {
       e.preventDefault();
       if (blocked) return;
       if (step === 4) void generate();

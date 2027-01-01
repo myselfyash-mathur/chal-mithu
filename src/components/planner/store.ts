@@ -1,7 +1,7 @@
 "use client";
 import { create } from "zustand";
 import { isCustomError, postPlan, type ClientError } from "./api";
-import type { Kind, Personality } from "@/lib/contracts/enums";
+import type { ActivityKind, FoodKind, Kind, Personality } from "@/lib/contracts/enums";
 import type { PlanRequestInput } from "@/lib/contracts/plan-request";
 import type { PlanResponse } from "@/lib/contracts/plan-response";
 
@@ -22,6 +22,8 @@ export function missing(d: Draft, step: 1 | 2 | 3 | 4): string | null {
   return missing(d, 1) ?? missing(d, 2) ?? missing(d, 3);
 }
 const isComplete = (d: Draft): d is Draft & Omit<PlanRequestInput, "exclude" | "shuffle"> => missing(d, 4) === null;
+/** One thing to do and one thing to eat, chosen from the side menu. */
+export type MenuPick = { activity?: ActivityKind; food?: FoodKind };
 type State = {
   step: 1 | 2 | 3 | 4;
   draft: Draft;
@@ -31,6 +33,11 @@ type State = {
   selected: number;
   /** What the shown result was made from, so the page never describes unsaved edits. */
   madeFor: Draft | null;
+  /** What was picked from the side menu, if anything, and the plan it replaced. */
+  pick: MenuPick;
+  top: PlanResponse | null;
+  swapping: boolean;
+  swapError: string | null;
   seen: Kind[];
   shuffles: number;
   set: (patch: Partial<Draft>) => void;
@@ -38,6 +45,7 @@ type State = {
   select: (i: number) => void;
   generate: () => Promise<void>;
   shuffle: () => Promise<void>;
+  choose: (pick: MenuPick) => Promise<void>;
   startOver: () => void;
 };
 const initial: Draft = {
@@ -51,16 +59,16 @@ export const usePlanner = create<State>((set, get) => {
     const { draft, seen, shuffles } = get();
     if (!isComplete(draft)) return;
     const ticket = ++latest;
-    set({ status: "loading", error: null });
+    set({ status: "loading", error: null, pick: {}, swapping: false, swapError: null });
     try {
       const result = await postPlan({ ...draft, exclude: seen, shuffle: shuffles });
-      if (ticket === latest) set({ status: "ready", madeFor: draft, result, selected: 0, ...(result.notices.includes("shuffle_looped") ? { seen: [] } : {}) });
+      if (ticket === latest) set({ status: "ready", madeFor: draft, result, top: result, selected: 0, ...(result.notices.includes("shuffle_looped") ? { seen: [] } : {}) });
     } catch (e) {
       if (ticket === latest) set({ status: "error", error: isCustomError(e) ? e : { message: "Something went wrong. Try again.", retryAfter: null } });
     }
   };
   return {
-    step: 1, draft: initial, status: "editing", error: null, result: null, selected: 0, madeFor: null, seen: [], shuffles: 0,
+    step: 1, draft: initial, status: "editing", error: null, result: null, selected: 0, madeFor: null, pick: {}, top: null, swapping: false, swapError: null, seen: [], shuffles: 0,
     set: (patch) => set((s) => ({ draft: { ...s.draft, ...patch } })),
     go: (step) => set({ step, status: "editing" }),
     select: (selected) => set({ selected }),
@@ -71,6 +79,22 @@ export const usePlanner = create<State>((set, get) => {
       }));
       return run();
     },
-    startOver: () => (latest++, set({ step: 1, draft: initial, status: "editing", result: null, seen: [], shuffles: 0, error: null })),
+    /** Swaps the plan for one made around the pick. The plan on screen stays until the new one is ready, and stays if it fails. */
+    choose: async (pick) => {
+      const { madeFor, top, pick: before } = get();
+      if (!madeFor || !isComplete(madeFor) || !top) return;
+      const ticket = ++latest;
+      if (!pick.activity && !pick.food) return set({ result: top, pick, selected: 0, swapping: false, swapError: null });
+      set({ pick, swapping: true, swapError: null });
+      const undo = (swapError: string) => ticket === latest && set({ pick: before, swapping: false, swapError });
+      try {
+        const result = await postPlan({ ...madeFor, want: pick.activity ? [pick.activity] : madeFor.want, ...(pick.food ? { eat: pick.food } : {}) });
+        if (!result.options.length || result.notices.includes("want_no_fit")) return void undo("That one's closed or doesn't fit right now. Try another.");
+        if (ticket === latest) set({ result, selected: 0, swapping: false });
+      } catch (e) {
+        undo(isCustomError(e) ? e.message : "Something went wrong. Try again.");
+      }
+    },
+    startOver: () => (latest++, set({ step: 1, draft: initial, status: "editing", result: null, top: null, pick: {}, swapping: false, swapError: null, seen: [], shuffles: 0, error: null })),
   };
 });

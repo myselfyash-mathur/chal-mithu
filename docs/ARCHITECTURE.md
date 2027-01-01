@@ -66,6 +66,6 @@ Storage: Cloudflare D1 (short cache, pending and saved plans)   Cloudflare rate 
 
 ## Cities
 
-Nine cities have hand-picked areas. About 2,000 more come from GeoNames and start from the city centre. Search runs in the browser. The server accepts only ids from the same list. "Use my location" rounds to about 1 km in the browser, and the server rounds again.
+Nine cities have hand-picked areas. About 2,000 more come from GeoNames and start from the city centre. A further 10,800 areas in 1,400 cities come from Who's On First, checked against the post office directory (`scripts/build-areas.mjs`). The browser fetches one city's areas from `/api/areas/[city]` when it is picked; the server checks ids against the full list. Search runs in the browser. The server accepts only ids from the same list. "Use my location" rounds to about 1 km in the browser, and the server rounds again.
 
 Partner pages exist only for some cities. `cities.ts` lists the ones that were checked. Everywhere else the link goes to the partner's front page, never to a guessed address.

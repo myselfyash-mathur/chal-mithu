@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import "@/lib/catalog/areas.server"; // saved plans name their area
 import { findCity, getLocality, HERE, placeLabel } from "@/lib/catalog/cities";
 import { getKind } from "@/lib/catalog/kinds";
 import { PlanOptionSchema, type PlanItem, type PlanOption, type PlanResponse } from "@/lib/contracts/plan-response";

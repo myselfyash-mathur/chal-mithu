@@ -4,7 +4,8 @@ import { INDIA } from "./india.generated";
 
 /**
  * City allow-list: nine cities with hand-picked areas, and about 2,000 more from GeoNames.
- * A city is always chosen from this list. The server accepts ids, never typed names.
+ * About 1,400 of them have further areas, which load per city (see areas.server.ts).
+ * A city or area is always chosen from these lists. The server accepts ids, never typed names.
  */
 type LocalityDef = { name: string; lat: number; lng: number };
 type CityDef = {
@@ -168,9 +169,27 @@ export function getCity(id: CityId): CityDef {
   if (!city) throw new Error("Unknown city");
   return city;
 }
+export type Areas = ReadonlyMap<string, LocalityDef>;
+const NONE: Areas = new Map();
+let areaSource: (city: CityId) => Areas = () => NONE;
+/** The server reads the whole list. The browser registers each city as it is fetched. */
+export const setAreaSource = (source: (city: CityId) => Areas) => void (areaSource = source);
+export const moreAreas = (city: CityId): Areas => areaSource(city);
+/** "Name|lat|lng;Name|lat|lng" to areas by id. */
+export function parseAreas(row: string): Areas {
+  const areas = new Map<string, LocalityDef>();
+  for (const part of row ? row.split(";") : []) {
+    const [name = "", lat, lng] = part.split("|");
+    const id = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48);
+    if (id && id !== HERE && id !== "centre" && !areas.has(id)) areas.set(id, { name, lat: Number(lat), lng: Number(lng) });
+  }
+  return areas;
+}
+
 export function getLocality(city: CityId, locality: string): LocalityDef | null {
-  const all = findCity(city)?.localities;
-  return all && Object.hasOwn(all, locality) ? (all[locality] ?? null) : null;
+  const main = findCity(city)?.localities;
+  if (!main) return null;
+  return Object.hasOwn(main, locality) ? (main[locality] ?? null) : (moreAreas(city).get(locality) ?? null);
 }
 
 /** The area id used when someone shares a rough position instead of picking an area. */
@@ -217,4 +236,13 @@ export function nearestCity(p: LatLng): CityId | null {
   if (near) return near.id;
   const best = [...others()].map(([id, c]) => ({ id, km: distanceKm(c.localities.centre!, p) })).sort((a, b) => a.km - b.km)[0];
   return best && best.km <= MAX_KM_FROM_CITY ? best.id : null;
+}
+export type AreaOption = { id: string; name: string; state: string };
+/** Every area of a city, hand-picked ones included, filtered by what is typed. Also runs in the browser. */
+export function searchAreas(city: CityId, text: string): AreaOption[] {
+  const typed = text.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const all = new Map([...Object.entries(findCity(city)?.localities ?? {}).filter(([id]) => id !== "centre"), ...moreAreas(city)].map(([id, a]) => [id, a.name]));
+  const flat = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+  return [...all].map(([id, name]) => ({ id, name, state: "" })).filter((a) => flat(a.name).includes(typed))
+    .sort((a, b) => Number(flat(b.name).startsWith(typed)) - Number(flat(a.name).startsWith(typed)) || a.name.localeCompare(b.name, "en", { numeric: true }));
 }

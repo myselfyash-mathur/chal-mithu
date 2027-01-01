@@ -1,6 +1,7 @@
 import { z } from "zod";
+import "@/lib/catalog/areas.server"; // so area ids are checked against the full list
 import { coarse, findCity, getLocality, HERE, kmFromCity, MAX_KM_FROM_CITY } from "@/lib/catalog/cities";
-import { ActivityKindSchema, BUDGETS, DURATIONS, ENERGIES, GROUP_MAX, GROUP_MIN, KindSchema, RADII, SETTINGS, STARTS, VIBES } from "./enums";
+import { ActivityKindSchema, FoodKindSchema, BUDGETS, DURATIONS, ENERGIES, GROUP_MAX, GROUP_MIN, KindSchema, RADII, SETTINGS, STARTS, VIBES } from "./enums";
 
 const Weight = z.union([z.literal(1), z.literal(2), z.literal(3)]);
 
@@ -11,7 +12,7 @@ const Weight = z.union([z.literal(1), z.literal(2), z.literal(3)]);
 export const PlanRequestSchema = z
   .strictObject({
     city: z.string().max(60).regex(/^[a-z-]+$/).refine((id) => findCity(id) !== null, "Unknown city"),
-    locality: z.string().min(1).max(48).regex(/^[a-z-]+$/),
+    locality: z.string().min(1).max(48).regex(/^[a-z0-9-]+$/),
     /** Only with locality "here". Rounded to about 1 km here too, whatever the browser sent. */
     near: z.strictObject({ lat: z.number().min(6).max(38), lng: z.number().min(68).max(98) }).transform(coarse).optional(),
     groupSize: z.int().min(GROUP_MIN).max(GROUP_MAX),
@@ -31,6 +32,8 @@ export const PlanRequestSchema = z
     vibe: z.enum(VIBES),
     /** Activities people asked for. Empty means surprise us. */
     want: z.array(ActivityKindSchema).max(24).default([]),
+    /** A kind of meal picked from the side menu. */
+    eat: FoodKindSchema.optional(),
     /** Kinds already shown, so a shuffle moves on. */
     exclude: z.array(KindSchema).max(24).default([]),
     shuffle: z.int().min(0).max(50).default(0),
