@@ -25,7 +25,7 @@
 	// Public settings only. Keys and secrets never go in this file: use "wrangler secret put".
 	"vars": {
 		// Change this to your real address, with no slash at the end.
-		"APP_ORIGIN": "https://chal-mithu.mthr-frank-708.workers.dev"
+		"APP_ORIGIN": "https://chal-mitthu.mthr-frank-708.workers.dev"
 	},
 	// Replace database_id with the one "wrangler d1 create chal-mithu" prints.
 	"d1_databases": [
