@@ -16,17 +16,23 @@ export const test = base.extend<{ problems: string[] }>({
 });
 export { expect };
 
+export async function pick(page: Page, ...names: string[]) {
+  for (const name of names) await page.getByRole("radio", { name, exact: true }).check();
+}
+
 export async function planFor(page: Page) {
   await page.goto("/plan");
-  await page.getByLabel("One more").click();
+  for (let i = 0; i < 4; i++) await page.getByLabel("One more").click(); // 2, 3, 4, 5
   await page.getByRole("radio", { name: "Jaipur", exact: true }).check();
   await page.getByRole("radio", { name: "C-Scheme" }).check();
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("checkbox", { name: /Gamers/ }).check();
+  await page.getByRole("radiogroup", { name: "How many are gamers?" }).getByRole("radio", { name: "Half" }).check();
   await page.getByRole("checkbox", { name: /Foodies/ }).check();
+  await page.getByRole("radiogroup", { name: "How many are foodies?" }).getByRole("radio", { name: "Half" }).check();
+  await pick(page, "Somewhere between", "Catch up");
   await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByRole("radio", { name: "6 hours" }).check();
-  await page.getByRole("radio", { name: "₹2,000" }).check();
+  await pick(page, "₹2,000", "Right now", "6 hours", "5 km", "Either");
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("button", { name: "Make our plan" }).click();
 }

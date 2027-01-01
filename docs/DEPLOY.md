@@ -21,7 +21,7 @@ Copy the `database_id` it prints into `wrangler.jsonc`, replacing the zeros. If 
 
 ## 3. Set your address
 
-In `wrangler.jsonc`, change `APP_ORIGIN`. Your free address is `https://chal-mithu.<your-subdomain>.workers.dev`. Find the subdomain in the Cloudflare dashboard under Workers and Pages. No slash at the end.
+In `wrangler.jsonc`, change `APP_ORIGIN`. Your free address is `https://chal-mitthu.<your-subdomain>.workers.dev`. Find the subdomain in the Cloudflare dashboard under Workers and Pages. No slash at the end.
 
 The app answers only to this exact address, so a typo here means every page says "Wrong host".
 

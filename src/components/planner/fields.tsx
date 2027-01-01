@@ -46,13 +46,14 @@ export function LimitFields({ value, set, id }: Props) {
 }
 
 export function PlaceFields({ value: draft, set, id: scope }: Props) {
-  const size = (n: number) => set({ groupSize: Math.min(GROUP_MAX, Math.max(GROUP_MIN, n)) });
+  const n = draft.groupSize ?? 0;
+  const size = (to: number) => set({ groupSize: Math.min(GROUP_MAX, Math.max(GROUP_MIN, to)) });
   return (
     <>
-      <Field legend="How many of you?" className="items-center">
-        <button type="button" onClick={() => size(draft.groupSize - 1)} disabled={draft.groupSize <= GROUP_MIN} aria-label="One fewer" className="grid size-14 place-items-center rounded-full border-2 border-ink bg-sheet disabled:opacity-40"><Minus aria-hidden /></button>
-        <output aria-live="polite" className="w-20 text-center font-display text-5xl font-bold tabular-nums">{draft.groupSize}</output>
-        <button type="button" onClick={() => size(draft.groupSize + 1)} disabled={draft.groupSize >= GROUP_MAX} aria-label="One more" className="grid size-14 place-items-center rounded-full border-2 border-ink bg-sheet disabled:opacity-40"><Plus aria-hidden /></button>
+      <Field legend="How many of you?" hint={`Tap plus to start. Anywhere from ${GROUP_MIN} to ${GROUP_MAX} people works.`} className="items-center">
+        <button type="button" onClick={() => size(n - 1)} disabled={n <= GROUP_MIN} aria-label="One fewer" className="grid size-14 place-items-center rounded-full border-2 border-ink bg-sheet disabled:opacity-40"><Minus aria-hidden /></button>
+        <output aria-live="polite" className="w-20 text-center font-display text-5xl font-bold tabular-nums">{n}</output>
+        <button type="button" onClick={() => size(n + 1)} disabled={n >= GROUP_MAX} aria-label="One more" className="grid size-14 place-items-center rounded-full border-2 border-ink bg-sheet disabled:opacity-40"><Plus aria-hidden /></button>
       </Field>
       <CityPicker value={draft} set={set} scope={scope} />
     </>

@@ -8,7 +8,7 @@ import { PERSONALITIES } from "@/lib/contracts/enums";
 import { cn, inr } from "@/lib/utils";
 import { EnergyFields, LimitFields, PlaceFields, WantFields } from "./fields";
 import { ENERGY_LABEL, PEOPLE_CARDS, SETTING_LABEL, START_LABEL, VIBE_LABEL, WEIGHT_LABEL } from "./labels";
-import { usePlanner } from "./store";
+import { missing, usePlanner } from "./store";
 
 const TITLES = { 1: "Who and where", 2: "What's the group like?", 3: "Pick and set limits", 4: "Check and go" } as const;
 
@@ -22,9 +22,7 @@ export function Wizard() {
     window.scrollTo(0, 0);
   }, [step]);
 
-  const hasPlace = !!draft.city && !!draft.locality;
-  const hasPeople = Object.keys(draft.personalities).length > 0;
-  const blocked = step === 1 && !hasPlace ? "Choose a city and an area to continue." : step === 2 && !hasPeople ? "Pick at least one kind of person to continue." : null;
+  const blocked = missing(draft, step);
 
   return (
     <form className="pb-6" onSubmit={(e) => {
@@ -62,20 +60,21 @@ function PeopleStep() {
         {PERSONALITIES.map((p) => {
           const { label, note, icon: Icon } = PEOPLE_CARDS[p];
           const weight = draft.personalities[p];
-          const setWeight = (w: 1 | 2 | 3 | undefined) => {
+          const picked = weight !== undefined;
+          const setWeight = (w: 1 | 2 | 3 | null | undefined) => {
             const next = { ...draft.personalities };
-            if (w) next[p] = w;
-            else delete next[p];
+            if (w === undefined) delete next[p];
+            else next[p] = w;
             set({ personalities: next });
           };
           return (
-            <div key={p} className={cn("paper-card border-2 transition-colors", weight ? "border-leaf" : "border-transparent")}>
+            <div key={p} className={cn("paper-card border-2 transition-colors", picked ? "border-leaf" : "border-transparent")}>
               <label className="flex min-h-16 items-center gap-3 rounded-2xl px-4 py-3 has-focus-visible:outline-3 has-focus-visible:outline-moss">
-                <span className={cn("grid size-11 shrink-0 place-items-center rounded-full transition-colors", weight ? "bg-lime" : "bg-paper")}><Icon aria-hidden /></span>
+                <span className={cn("grid size-11 shrink-0 place-items-center rounded-full transition-colors", picked ? "bg-lime" : "bg-paper")}><Icon aria-hidden /></span>
                 <span className="flex-1"><span className="block font-semibold leading-tight">{label}</span><span className="block text-ink-soft">{note}</span></span>
-                <input type="checkbox" checked={!!weight} onChange={() => setWeight(weight ? undefined : 2)} className="size-6 accent-leaf" />
+                <input type="checkbox" checked={picked} onChange={() => setWeight(picked ? undefined : null)} className="size-6 accent-leaf" />
               </label>
-              {weight && (
+              {picked && (
                 <div role="radiogroup" aria-label={`How many are ${label.toLowerCase()}?`} className="grid grid-cols-3 gap-2 px-3 pb-3">
                   {([1, 2, 3] as const).map((w) => <Choice key={w} name={`w-${p}`} value={w} checked={weight === w} onChange={() => setWeight(w)} className="px-2">{WEIGHT_LABEL[w]}</Choice>)}
                 </div>
@@ -91,16 +90,17 @@ function PeopleStep() {
 
 function Review() {
   const { draft, go } = usePlanner();
-  if (!draft.city) return null;
+  const { city, energy, vibe, budgetPerPerson, startsIn, setting } = draft;
+  if (!city || !energy || !vibe || !budgetPerPerson || !startsIn || !setting) return null;
   const people = PERSONALITIES.filter((p) => draft.personalities[p]).map((p) => `${PEOPLE_CARDS[p].label} (${WEIGHT_LABEL[draft.personalities[p]!].toLowerCase()})`);
   return (
     <div className="paper-card grid divide-y-2 divide-rule px-5">
-      <Row label="Who and where" onEdit={() => go(1)}>{draft.groupSize} people near {placeLabel(draft.city, draft.locality)}</Row>
-      <Row label="The group" onEdit={() => go(2)}>{people.join(", ")}<br />{ENERGY_LABEL[draft.energy]}; {VIBE_LABEL[draft.vibe].toLowerCase()}</Row>
+      <Row label="Who and where" onEdit={() => go(1)}>{draft.groupSize} people near {placeLabel(city, draft.locality)}</Row>
+      <Row label="The group" onEdit={() => go(2)}>{people.join(", ")}<br />{ENERGY_LABEL[energy]}; {VIBE_LABEL[vibe].toLowerCase()}</Row>
       <Row label="What you fancy" onEdit={() => go(3)}>{draft.want?.length ? draft.want.map((k) => ACTIVITIES[k].title).join(", ") : "Surprise us"}</Row>
       <Row label="The limits" onEdit={() => go(3)}>
-        Up to {inr(draft.budgetPerPerson)} each, leaving {START_LABEL[draft.startsIn].toLowerCase()} for {draft.durationHours} hours<br />
-        Within {draft.radiusKm} km; {draft.setting === "either" ? "indoor or outdoor" : SETTING_LABEL[draft.setting].toLowerCase()}
+        Up to {inr(budgetPerPerson)} each, leaving {START_LABEL[startsIn].toLowerCase()} for {draft.durationHours} hours<br />
+        Within {draft.radiusKm} km; {setting === "either" ? "indoor or outdoor" : SETTING_LABEL[setting].toLowerCase()}
       </Row>
     </div>
   );

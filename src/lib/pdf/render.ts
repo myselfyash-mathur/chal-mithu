@@ -14,7 +14,7 @@ export async function renderPdf(c: PdfContent): Promise<Uint8Array> {
   const ink = hex("17301f"), soft = hex("4a6051"), leaf = hex("1b7541"), lime = hex("a9db6c"), paper = hex("f6f8ec"), rule = hex("b4c3a2");
   const doc = await PDFDocument.create();
   doc.setTitle(latin(c.title));
-  doc.setCreator("Chal Mithu");
+  doc.setCreator("Chal Mitthu");
   const regular = await doc.embedFont(StandardFonts.Helvetica), bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const W = 595.28, H = 841.89, M = 48;
   let page!: PDFPage, y = 0;
@@ -68,9 +68,9 @@ export async function renderPdf(c: PdfContent): Promise<Uint8Array> {
   const titleLines = wrap(c.title, bold, 25, W - 2 * M - 70);
   const band = 92 + titleLines.length * 29;
   page.drawRectangle({ x: 0, y: H - band, width: W, height: band, color: lime });
-  mithu(page, W - M - 58, H - 22, 0.6, hex);
+  mitthu(page, W - M - 58, H - 22, 0.6, hex);
   y = H - 34;
-  text("Chal Mithu", M, 12, { font: bold });
+  text("Chal Mitthu", M, 12, { font: bold });
   y -= 8;
   text(c.title, M, 25, { font: bold, width: W - 2 * M - 70, gap: 1.14 });
   y -= 3;
@@ -117,7 +117,7 @@ export async function renderPdf(c: PdfContent): Promise<Uint8Array> {
   return doc.save();
 }
 
-function mithu(page: PDFPage, x: number, y: number, scale: number, hex: (h: string) => ReturnType<typeof import("pdf-lib").rgb>) {
+function mitthu(page: PDFPage, x: number, y: number, scale: number, hex: (h: string) => ReturnType<typeof import("pdf-lib").rgb>) {
   const shape = (d: string, c: string) => page.drawSvgPath(d, { x, y, scale, color: hex(c) });
   shape("M58 100 L70 141 L64 149 L46 102z", "1b7541");
   shape("M36 62c-7 24 2 48 26 50 22 1 30-22 22-46L72 38 44 40z", "4faf4b");

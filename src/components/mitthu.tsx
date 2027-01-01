@@ -1,5 +1,5 @@
-/** Mithu, our own rose-ringed parakeet, cut from paper and dressed for a party. */
-export function Mithu({ className }: { className?: string }) {
+/** Mitthu, our own rose-ringed parakeet, cut from paper and dressed for a party. */
+export function Mitthu({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 120 150" className={className} aria-hidden focusable="false">
       <path d="M66 96 L84 146 L70 141 L64 149 L50 98z" fill="#125a30" />

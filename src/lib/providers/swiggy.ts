@@ -37,7 +37,7 @@ export class SwiggyDineoutProvider implements ActivityProvider {
 
   async search(q: ActivityQuery, signal: AbortSignal): Promise<ActivityResult[]> {
     if (!this.canSearch) return [];
-    const init = await this.rpc({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "chal-mithu", version: "1.0.0" } } }, signal);
+    const init = await this.rpc({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "chal-mitthu", version: "1.0.0" } } }, signal);
     const session = init.headers.get("mcp-session-id") ?? undefined;
     await this.rpc({ jsonrpc: "2.0", method: "notifications/initialized" }, signal, session);
     const res = await this.rpc({

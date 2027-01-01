@@ -30,7 +30,7 @@ export function outingContent(o: PlanOption, picks: Picks, place: string, people
   const at = (i: PlanItem, n: number) => i.spots[n];
   const osm = [o.activity, o.food, ...(o.backup ? [o.backup] : [])].some((i) => i.venue?.provider === "geoapify");
   return {
-    fileName: `chal-mithu-plan-${day(o.schedule.leave)}.pdf`,
+    fileName: `chal-mitthu-plan-${day(o.schedule.leave)}.pdf`,
     title: `${o.activity.title}, then ${/^(North|South) /.test(o.food.title) ? o.food.title : o.food.title.toLowerCase()}`, subtitle: `${dayMonth(o.schedule.leave)}, near ${place}`,
     facts: [
       { label: "Who", value: `${people} people` },
@@ -50,7 +50,7 @@ export function outingContent(o: PlanOption, picks: Picks, place: string, people
 
 export function stayInContent(d: StayInResponse, who: string): PdfContent {
   return {
-    fileName: `chal-mithu-night-in-${day(d.generatedAt)}.pdf`, title: "Your night in", subtitle: `${dayMonth(d.generatedAt)}, ${who}`,
+    fileName: `chal-mitthu-night-in-${day(d.generatedAt)}.pdf`, title: "Your night in", subtitle: `${dayMonth(d.generatedAt)}, ${who}`,
     facts: [{ label: "Watching", value: d.ageCap === 18 ? "Everyone's 18+" : d.ageCap === 0 ? "All ages" : `Nothing above ${d.ageCap}+` }, { label: "Eating", value: d.snack.title }, { label: "Snacks", value: d.snack.items.map((s) => s.name).join(", ") }],
     rows: [],
     extras: [

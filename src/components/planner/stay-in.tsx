@@ -22,11 +22,13 @@ const NOTICE: Record<StayInResponse["notices"][number], string> = {
   topped_up: "Only a few new releases fit, so we've added some older favourites.",
   few_matches: "Not many titles fit all of that. Try another mood or “Any” language.",
 };
-type Form = Omit<StayInInput, "company" | "youngest"> & { company?: StayInInput["company"]; youngest?: StayInInput["youngest"] };
+/** Every question starts unanswered. */
+type Form = Partial<StayInInput>;
+const SAFE = { yes: "Keep it to 13+", no: "Anything for our ages" } as const;
 const keys = <T extends object>(o: T) => Object.keys(o) as (keyof T & string)[];
 
 export function StayIn() {
-  const [form, setForm] = useState<Form>({ familySafe: true, type: "either", language: "any", mood: "comfort", era: "latest", shuffle: 0 });
+  const [form, setForm] = useState<Form>({});
   const [state, setState] = useState<{ s: "form" | "loading" | "error" } | { s: "ready"; data: StayInResponse }>({ s: "form" });
   const [error, setError] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
@@ -38,13 +40,14 @@ export function StayIn() {
   }, [state]);
 
   const set = (p: Partial<Form>) => setForm((f) => ({ ...f, ...p }));
+  const asksSafe = form.company === "family" && !!form.youngest && ageCap({ company: "family", youngest: form.youngest, familySafe: false }) > 13;
   const run = async (shuffle: number, era = form.era) => {
-    const { company, youngest } = form;
-    if (!company || !youngest) return;
+    const { company, youngest, mood, type, language } = form;
+    if (!company || !youngest || !mood || !type || !language || (asksSafe && form.familySafe === undefined)) return;
     set({ shuffle, era });
     setState({ s: "loading" });
     try {
-      setState({ s: "ready", data: await postStayIn({ ...form, company, youngest, shuffle, era }) });
+      setState({ s: "ready", data: await postStayIn({ company, youngest, mood, type, language, shuffle, era, familySafe: asksSafe ? form.familySafe : true }) });
     } catch (e) {
       setError(isCustomError(e) ? e.message : "Something went wrong. Try again.");
       setState({ s: "error" });
@@ -102,8 +105,8 @@ export function StayIn() {
     );
   }
 
-  const blocked = !form.company ? "Say who's in to continue." : !form.youngest ? "Say how old the youngest person is. It decides what we suggest." : null;
-  const couldShowAdult = form.company === "family" && !!form.youngest && ageCap({ company: "family", youngest: form.youngest, familySafe: false }) > 13;
+  const blocked = !form.company ? "Say who's in to continue." : !form.youngest ? "Say how old the youngest person is. It decides what we suggest."
+    : asksSafe && form.familySafe === undefined ? "Say what's OK for the family sofa." : !form.mood ? "Choose a mood." : !form.type ? "Choose movie, series or either." : !form.language ? "Choose a language, or Any." : null;
   return (
     <form className="pb-6" onSubmit={(e) => {
       e.preventDefault();
@@ -118,11 +121,10 @@ export function StayIn() {
         <Field legend="How old is the youngest person watching?" hint="We only suggest titles rated for them.">
           {keys(YOUNGEST).map((k) => <Choice key={k} name="youngest" value={k} checked={form.youngest === k} onChange={() => set({ youngest: k })}>{YOUNGEST[k]}</Choice>)}
         </Field>
-        {couldShowAdult && (
-          <label className="paper-card flex min-h-14 items-center gap-3 p-4">
-            <input type="checkbox" checked={form.familySafe} onChange={(e) => set({ familySafe: e.target.checked })} className="size-6 shrink-0 accent-leaf" />
-            <span><span className="block font-semibold">Keep it safe for the family sofa</span><span className="block text-ink-soft">Nothing rated above 13+, even though everyone&apos;s older.</span></span>
-          </label>
+        {asksSafe && (
+          <Field legend="What's OK for the family sofa?" hint="Everyone's older, so this one is up to you.">
+            {keys(SAFE).map((k) => <Choice key={k} name="safe" value={k} checked={form.familySafe === (k === "yes")} onChange={() => set({ familySafe: k === "yes" })}>{SAFE[k]}</Choice>)}
+          </Field>
         )}
         <Field legend="What's the mood?">
           {keys(MOOD).map((k) => <Choice key={k} name="mood" value={k} checked={form.mood === k} onChange={() => set({ mood: k })}>{MOOD[k]}</Choice>)}

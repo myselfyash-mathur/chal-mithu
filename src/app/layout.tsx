@@ -8,7 +8,7 @@ import "@fontsource/kalam/latin-700.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "Chal Mithu, the last-minute party planner", template: "%s | Chal Mithu" },
+  title: { default: "Chal Mitthu, the last-minute party planner", template: "%s | Chal Mitthu" },
   description: "Tell us who's coming and what you can spend. Get an activity, somewhere to eat and a backup.",
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#a9db6c" };

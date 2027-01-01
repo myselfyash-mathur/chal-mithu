@@ -15,7 +15,7 @@ import { FIRST, withPicks, type Picks } from "@/lib/plans/pick";
 import { EnergyFields, LimitFields, PlaceFields, WantFields } from "./fields";
 import { Loading, Message, Note } from "./status";
 import { PlanCard } from "./plan-card";
-import { usePlanner, type Draft } from "./store";
+import { missing, usePlanner, type Draft } from "./store";
 
 const NOTICE: Record<PlanResponse["notices"][number], string> = {
   ideas_only: "These are ideas, not live listings. Use the buttons to find a place and check it's open.",
@@ -116,9 +116,11 @@ function Refine({ onDone }: { onDone: () => void }) {
   const { draft, set, generate } = usePlanner();
   const [local, setLocal] = useState<Draft>(draft);
   const patch = (p: Partial<Draft>) => setLocal((d) => ({ ...d, ...p }));
+  const blocked = missing(local, 4);
   return (
     <form className="flex min-h-0 flex-col" onSubmit={(e) => {
       e.preventDefault();
+      if (blocked) return;
       set(local);
       onDone();
       void generate();
@@ -130,8 +132,8 @@ function Refine({ onDone }: { onDone: () => void }) {
       <EnergyFields value={local} set={patch} id="r" />
       </div>
       <div className="border-t-2 border-rule bg-sheet px-5 py-3 sm:px-7">
-        {!local.locality && <p role="status" className="mb-2 text-center text-ink-soft">Choose an area to continue.</p>}
-        <Button type="submit" className="w-full" disabled={!local.locality}>Update the plan</Button>
+        {blocked && <p role="status" className="mb-2 text-center text-ink-soft">{blocked}</p>}
+        <Button type="submit" className="w-full" disabled={!!blocked}>Update the plan</Button>
       </div>
     </form>
   );

@@ -60,7 +60,7 @@
   dialog.sheet[open] { display: flex; flex-direction: column; animation: sheet-in 0.22s ease-out; }
   @media (min-width: 48rem) { dialog.sheet { margin: auto; max-width: 34rem; border-radius: 10px; } }
 
-  /* Opening moment: Mithu on a paper cover that lifts away. It never blocks a tap. */
+  /* Opening moment: Mitthu on a paper cover that lifts away. It never blocks a tap. */
   .cover { position: fixed; inset: 0; z-index: 50; display: grid; place-content: center; justify-items: center; gap: 1rem; pointer-events: none; background: var(--color-lime) url("/paper.svg"); box-shadow: 0 12px 30px rgb(23 48 31 / 0.5); animation: lift 0.55s cubic-bezier(0.7, 0, 0.8, 0.4) 0.95s forwards; }
   .cover > * { animation: hop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
   .nod { transform-origin: 55% 90%; animation: nod 0.5s ease-in-out 1.6s 2; }

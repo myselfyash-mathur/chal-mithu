@@ -1,6 +1,6 @@
-# Chal Mithu
+# Chal Mitthu
 
-*The last-minute party planner.* "Chal Mithu" is Hindi for "come on, Mithu", the name everyone gives a pet parakeet.
+*The last-minute party planner.* "Chal Mitthu" is Hindi for "come on, Mitthu", the name everyone gives a pet parakeet.
 
 Helps a small group decide what to do right now. Say who's coming, where you are and what you can spend, and get an activity, somewhere to eat and a backup, each with a link to the partner's site.
 

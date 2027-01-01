@@ -1,6 +1,6 @@
 {
 	"$schema": "node_modules/wrangler/config-schema.json",
-	"name": "chal-mithu",
+	"name": "chal-mitthu",
 	"main": "worker.ts",
 	"compatibility_date": "2026-12-15",
 	// global_fetch_strictly_public: outbound requests can only go over the public internet.

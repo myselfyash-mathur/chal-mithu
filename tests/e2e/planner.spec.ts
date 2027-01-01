@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { isAllowedLink } from "../../src/lib/security/links";
-import { expect, planFor, test } from "./fixtures";
+import { expect, pick, planFor, test } from "./fixtures";
 
 // Fixed server time isn't possible from here, so tests that need a plan accept either outcome only
 // when it is the middle of the night in India.
@@ -43,9 +43,9 @@ test("each wizard step is accessible and fits the screen", async ({ page }) => {
   await page.goto("/plan");
   await expect(page.getByRole("button", { name: "Continue" })).toBeDisabled();
   for (const go of [
-    async () => { await page.getByRole("radio", { name: "Mumbai", exact: true }).check(); await page.getByRole("radio", { name: "Powai" }).check(); },
-    async () => { await page.getByRole("checkbox", { name: /Party people/ }).check(); },
-    async () => {},
+    async () => { await page.getByLabel("One more").click(); await pick(page, "Mumbai"); await page.getByRole("radio", { name: "Powai" }).check(); },
+    async () => { await page.getByRole("checkbox", { name: /Party people/ }).check(); await pick(page, "Most", "Get moving", "Celebrate"); },
+    async () => { await pick(page, "₹1,000", "In 1 hour", "4 hours", "10 km", "Either"); },
   ]) {
     await go();
     await axe(page);
@@ -54,6 +54,33 @@ test("each wizard step is accessible and fits the screen", async ({ page }) => {
     await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
   }
   await axe(page);
+});
+
+test("chooses nothing for people, and asks for each answer", async ({ page }) => {
+  await page.goto("/plan");
+  const next = page.getByRole("button", { name: "Continue" });
+  const untouched = () => expect(page.locator("main input:checked")).toHaveCount(0);
+  await untouched();
+  await expect(page.getByText("Say how many of you there are.")).toBeVisible();
+  await page.getByLabel("One more").click();
+  await pick(page, "Jaipur", "C-Scheme");
+  await next.click();
+  await untouched();
+  await page.getByRole("checkbox", { name: /Gamers/ }).check();
+  await expect(page.getByText("Say roughly how many of each there are.")).toBeVisible();
+  await expect(page.locator("main input[type=radio]:checked")).toHaveCount(0);
+  await pick(page, "A few", "Get moving");
+  await expect(next).toBeDisabled();
+  await pick(page, "Compete");
+  await next.click();
+  await untouched();
+  for (const [ask, answer] of [["Choose a budget.", "₹600"], ["Choose when you can leave.", "In 1 hour"], ["Choose how long you've got.", "3 hours"], ["Choose how far you'll travel.", "20 km"], ["Choose indoor or outdoor.", "Indoor"]] as const) {
+    await expect(next).toBeDisabled();
+    await expect(page.getByText(ask)).toBeVisible();
+    await pick(page, answer);
+  }
+  await next.click();
+  await expect(page.getByText("2 people near C-Scheme, Jaipur")).toBeVisible();
 });
 
 test("shuffles and refines without starting again", async ({ page }) => {
@@ -90,16 +117,24 @@ test("can be completed with the keyboard alone", async ({ page, isMobile }) => {
     }
     throw new Error(`Could not reach ${name}`);
   };
-  await tabTo("Jaipur");
-  await page.keyboard.press("Space");
+  const choose = async (...names: string[]) => {
+    for (const n of names) {
+      await tabTo(n);
+      await page.keyboard.press("Space");
+    }
+  };
+  await page.getByLabel("One more").focus();
+  await page.keyboard.press("Enter");
+  await choose("Jaipur");
   await tabTo("C-Scheme");
   await page.keyboard.press("Space");
   await tabTo("Continue");
   await page.keyboard.press("Enter");
-  await tabTo("Easygoing");
-  await page.keyboard.press("Space");
+  await choose("Easygoing", "A few", "Take it easy", "Catch up");
   await tabTo("Continue");
   await page.keyboard.press("Enter");
+  await choose("₹300", "Right now", "2 hours", "3 km", "Indoor");
+  await page.keyboard.press("ArrowLeft"); // arrows move within a group, here round to Either
   await tabTo("Continue");
   await page.keyboard.press("Enter");
   await tabTo("Make our plan");
@@ -153,7 +188,7 @@ test("changes city after a search, and starts fresh from the home page", async (
   await sheet.getByRole("radio", { name: "Bodakdev" }).check();
   await sheet.getByRole("button", { name: "Update the plan" }).click();
   await expect(page.getByText("5 people near Bodakdev, Ahmedabad")).toBeVisible();
-  await page.getByRole("link", { name: "Chal Mithu" }).click();
+  await page.getByRole("link", { name: "Chal Mitthu" }).click();
   await page.getByRole("link", { name: "Plan my last-minute outing" }).click();
   await expect(page.getByRole("heading", { name: "Who and where" })).toBeVisible();
 });
@@ -169,7 +204,7 @@ test("plans what was asked for, and downloads it as a PDF", async ({ page }) => 
   const file = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download PDF" }).click();
   const got = await file;
-  expect(got.suggestedFilename()).toMatch(/^chal-mithu-plan-/);
+  expect(got.suggestedFilename()).toMatch(/^chal-mitthu-plan-/);
   expect(readFileSync(await got.path()).subarray(0, 5).toString()).toBe("%PDF-");
 });
 
@@ -185,6 +220,8 @@ test("finds any Indian city from the dropdown, by keyboard", async ({ page }) =>
   await page.keyboard.press("Enter");
   await expect(box).toHaveValue("Visakhapatnam, Andhra Pradesh");
   await expect(page.getByText("Starting from the centre of Visakhapatnam.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Continue" })).toBeDisabled();
+  await page.getByLabel("One more").click();
   await expect(page.getByRole("button", { name: "Continue" })).toBeEnabled();
   await box.fill("zzzz");
   await expect(page.getByText("No city by that name.", { exact: false })).toBeVisible();
@@ -194,12 +231,16 @@ test("uses a rough location only when asked, and rounds it first", async ({ page
   await context.grantPermissions(["geolocation"]);
   await context.setGeolocation({ latitude: 24.585445, longitude: 73.712479 });
   await page.goto("/plan");
+  await page.getByLabel("One more").click();
   await page.getByRole("button", { name: "Use my location" }).click();
   await expect(page.getByText("Starting from your location, Udaipur.")).toBeVisible();
   const sent = page.waitForRequest("**/api/recommendations");
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("checkbox", { name: /Easygoing/ }).check();
-  for (let i = 0; i < 2; i++) await page.getByRole("button", { name: "Continue" }).click();
+  await pick(page, "Most", "Take it easy", "Catch up");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await pick(page, "₹1,000", "Right now", "4 hours", "5 km", "Either");
+  await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("button", { name: "Make our plan" }).click();
   expect((await sent).postDataJSON()).toMatchObject({ city: "udaipur-rj", locality: "here", near: { lat: 24.59, lng: 73.71 } });
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
@@ -210,7 +251,7 @@ test("credits TMDB with its own logo, smaller than ours", async ({ page }) => {
   await expect(page.getByText("This product uses the TMDB API but is not endorsed or certified by TMDB.")).toBeVisible();
   const logo = page.getByAltText("TMDB, opens in a new tab");
   expect(await logo.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
-  const [tmdb, ours] = [await logo.boundingBox(), await page.getByRole("link", { name: "Chal Mithu" }).boundingBox()];
+  const [tmdb, ours] = [await logo.boundingBox(), await page.getByRole("link", { name: "Chal Mitthu" }).boundingBox()];
   expect(tmdb!.width * tmdb!.height).toBeLessThan(ours!.width * ours!.height);
   await axe(page);
 });

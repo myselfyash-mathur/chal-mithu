@@ -1,11 +1,27 @@
 "use client";
 import { create } from "zustand";
 import { isCustomError, postPlan, type ClientError } from "./api";
-import type { Kind } from "@/lib/contracts/enums";
+import type { Kind, Personality } from "@/lib/contracts/enums";
 import type { PlanRequestInput } from "@/lib/contracts/plan-request";
 import type { PlanResponse } from "@/lib/contracts/plan-response";
 
-export type Draft = Omit<PlanRequestInput, "city" | "exclude" | "shuffle"> & { city: PlanRequestInput["city"] | null };
+type Weight = 1 | 2 | 3;
+type Answer = "city" | "groupSize" | "budgetPerPerson" | "startsIn" | "durationHours" | "radiusKm" | "setting" | "energy" | "vibe";
+/** Nothing is chosen for people: every answer is null until they pick one. A ticked personality with no amount yet is null too. */
+export type Draft = Pick<PlanRequestInput, "want" | "locality" | "near"> & { [K in Answer]: PlanRequestInput[K] | null } & { personalities: Partial<Record<Personality, Weight | null>> };
+
+/** The first thing still to answer on a step, in the order it appears on screen, or null when the step is done. */
+export function missing(d: Draft, step: 1 | 2 | 3 | 4): string | null {
+  if (step === 1) return !d.groupSize ? "Say how many of you there are." : !d.city ? "Choose a city." : !d.locality ? "Choose an area." : null;
+  if (step === 2) {
+    const amounts = Object.values(d.personalities);
+    if (!amounts.length) return "Pick at least one kind of person.";
+    return amounts.includes(null) ? "Say roughly how many of each there are." : !d.energy ? "Choose how much energy there is." : !d.vibe ? "Choose what it should feel like." : null;
+  }
+  if (step === 3) return !d.budgetPerPerson ? "Choose a budget." : !d.startsIn ? "Choose when you can leave." : !d.durationHours ? "Choose how long you've got." : !d.radiusKm ? "Choose how far you'll travel." : !d.setting ? "Choose indoor or outdoor." : null;
+  return missing(d, 1) ?? missing(d, 2) ?? missing(d, 3);
+}
+const isComplete = (d: Draft): d is Draft & Omit<PlanRequestInput, "exclude" | "shuffle"> => missing(d, 4) === null;
 type State = {
   step: 1 | 2 | 3 | 4;
   draft: Draft;
@@ -25,7 +41,7 @@ type State = {
   startOver: () => void;
 };
 const initial: Draft = {
-  want: [], city: null, locality: "", groupSize: 4, personalities: {}, budgetPerPerson: 1000, startsIn: "now", durationHours: 4, radiusKm: 5, setting: "either", energy: "balanced", vibe: "talk",
+  want: [], city: null, locality: "", groupSize: null, personalities: {}, budgetPerPerson: null, startsIn: null, durationHours: null, radiusKm: null, setting: null, energy: null, vibe: null,
 };
 
 let latest = 0;
@@ -33,11 +49,11 @@ let latest = 0;
 export const usePlanner = create<State>((set, get) => {
   const run = async () => {
     const { draft, seen, shuffles } = get();
-    if (!draft.city) return;
+    if (!isComplete(draft)) return;
     const ticket = ++latest;
     set({ status: "loading", error: null });
     try {
-      const result = await postPlan({ ...draft, city: draft.city, exclude: seen, shuffle: shuffles });
+      const result = await postPlan({ ...draft, exclude: seen, shuffle: shuffles });
       if (ticket === latest) set({ status: "ready", madeFor: draft, result, selected: 0, ...(result.notices.includes("shuffle_looped") ? { seen: [] } : {}) });
     } catch (e) {
       if (ticket === latest) set({ status: "error", error: isCustomError(e) ? e : { message: "Something went wrong. Try again.", retryAfter: null } });
