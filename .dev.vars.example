@@ -1,0 +1,22 @@
+# For your computer only. Copy to .dev.vars, which Git ignores and deploys never include.
+# In production each of these is an encrypted secret: npx wrangler secret put NAME
+# Everything except the first two is optional.
+
+APP_ORIGIN=http://localhost:3000
+# node -e "console.log(require('crypto').randomBytes(48).toString('base64'))"
+SESSION_SECRET=replace-this-with-a-long-random-value-of-at-least-32-characters
+
+# Films and series: the "API Read Access Token" from themoviedb.org (Settings > API)
+TMDB_READ_TOKEN=
+
+# Real places with ratings, reviews and opening hours (needs a billing account)
+GOOGLE_MAPS_API_KEY=
+
+# Real places without ratings (no card needed). Used when Google isn't set or fails.
+GEOAPIFY_API_KEY=
+
+# Written explanations. A template is used without it.
+ANTHROPIC_API_KEY=
+
+# Fictional sample venues, refused in production
+DEMO_VENUES=false

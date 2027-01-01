@@ -1,0 +1,216 @@
+import { readFileSync } from "node:fs";
+import AxeBuilder from "@axe-core/playwright";
+import type { Page } from "@playwright/test";
+import { isAllowedLink } from "../../src/lib/security/links";
+import { expect, planFor, test } from "./fixtures";
+
+// Fixed server time isn't possible from here, so tests that need a plan accept either outcome only
+// when it is the middle of the night in India.
+const indiaHour = (new Date().getUTCHours() + 5.5) % 24;
+test.skip(indiaHour >= 21 || indiaHour < 7, "Few things are open in India now; run between 7 am and 9 pm IST");
+
+const noSidewaysScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+const axe = async (page: Page) => {
+  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
+  expect(violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
+};
+
+test("lands, plans, and links out, with no login", async ({ page }) => {
+  await page.goto("/");
+  await axe(page);
+  expect(await noSidewaysScroll(page)).toBe(true);
+  await page.getByRole("link", { name: "Plan my last-minute outing" }).click();
+  await expect(page).toHaveURL("/plan");
+  const started = Date.now();
+  await planFor(page);
+  await expect(page.getByRole("heading", { level: 1, name: "Here's the move" })).toBeVisible();
+  expect(Date.now() - started).toBeLessThan(60_000);
+
+  const links = await page.locator("article a").evaluateAll((as) => as.map((a) => ({ href: (a as HTMLAnchorElement).href, rel: (a as HTMLAnchorElement).rel })));
+  expect(links.length).toBeGreaterThanOrEqual(3);
+  for (const l of links) {
+    expect(isAllowedLink(l.href), l.href).toBe(true);
+    expect(l.rel).toBe("noopener noreferrer");
+  }
+  await expect(page.getByText("Check availability on the partner site").first()).toBeVisible();
+  await expect(page.getByText(/open now|only \d+ left|hurry/i)).toHaveCount(0);
+  await expect(page.getByText("These are ideas, not live listings.", { exact: false })).toBeVisible();
+  expect(await noSidewaysScroll(page)).toBe(true);
+  await axe(page);
+});
+
+test("each wizard step is accessible and fits the screen", async ({ page }) => {
+  await page.goto("/plan");
+  await expect(page.getByRole("button", { name: "Continue" })).toBeDisabled();
+  for (const go of [
+    async () => { await page.getByRole("radio", { name: "Mumbai", exact: true }).check(); await page.getByRole("radio", { name: "Powai" }).check(); },
+    async () => { await page.getByRole("checkbox", { name: /Party people/ }).check(); },
+    async () => {},
+  ]) {
+    await go();
+    await axe(page);
+    expect(await noSidewaysScroll(page)).toBe(true);
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+  }
+  await axe(page);
+});
+
+test("shuffles and refines without starting again", async ({ page }) => {
+  await planFor(page);
+  const options = page.getByRole("radio");
+  await expect(page.locator("article")).toBeVisible();
+  const before = await options.locator("xpath=..").allInnerTexts();
+  await page.getByRole("button", { name: "Shuffle" }).click();
+  await expect.poll(async () => (await options.locator("xpath=..").allInnerTexts()).join()).not.toBe(before.join());
+
+  await page.getByRole("button", { name: "Refine" }).click();
+  const sheet = page.getByRole("dialog", { name: "Change the plan" });
+  await expect(sheet).toBeVisible();
+  await axe(page);
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+  await page.getByRole("button", { name: "Refine" }).click();
+  await sheet.getByRole("radio", { name: "Indoor", exact: true }).check();
+  await sheet.getByRole("button", { name: "Update the plan" }).click();
+  await expect(page.getByText("It's indoor, as you asked.")).toBeVisible();
+});
+
+test("can be completed with the keyboard alone", async ({ page, isMobile }) => {
+  test.skip(isMobile, "Desktop only");
+  await page.goto("/plan");
+  const tabTo = async (name: string) => {
+    for (let i = 0; i < 60; i++) {
+      await page.keyboard.press("Tab");
+      if (await page.evaluate((n) => {
+        const e = document.activeElement as HTMLElement | null;
+        const label = e?.closest("label")?.innerText ?? e?.innerText ?? "";
+        return label.startsWith(n);
+      }, name)) return;
+    }
+    throw new Error(`Could not reach ${name}`);
+  };
+  await tabTo("Jaipur");
+  await page.keyboard.press("Space");
+  await tabTo("C-Scheme");
+  await page.keyboard.press("Space");
+  await tabTo("Continue");
+  await page.keyboard.press("Enter");
+  await tabTo("Easygoing");
+  await page.keyboard.press("Space");
+  await tabTo("Continue");
+  await page.keyboard.press("Enter");
+  await tabTo("Continue");
+  await page.keyboard.press("Enter");
+  await tabTo("Make our plan");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("article")).toBeVisible();
+});
+
+test("saves, lists, deletes and clears", async ({ page, context }) => {
+  await planFor(page);
+  await page.getByRole("button", { name: "Save plan" }).click();
+  await page.getByRole("link", { name: "See saved plans" }).click();
+  await expect(page.locator("article")).toHaveCount(1);
+  await axe(page);
+
+  const cookie = (await context.cookies()).find((c) => c.name === "__Host-lmpp_sid");
+  expect(cookie).toMatchObject({ httpOnly: true, secure: true, sameSite: "Lax", path: "/" });
+
+  await page.getByRole("button", { name: /Delete plan/ }).click();
+  await expect(page.getByText("Nothing saved yet.", { exact: false })).toBeVisible();
+
+  await planFor(page);
+  await page.getByRole("button", { name: "Save plan" }).click();
+  await expect(page.getByText("Plan saved.")).toBeVisible();
+  await page.goto("/privacy");
+  await page.getByRole("button", { name: "Clear my data" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Clear my data" }).click();
+  await expect(page.getByText("Your saved plans and session are deleted.")).toBeVisible();
+  expect((await context.cookies()).some((c) => c.name === "__Host-lmpp_sid")).toBe(false);
+  await page.goto("/saved");
+  await expect(page.locator("article")).toHaveCount(0);
+});
+
+test("shows an error with a retry that works", async ({ page, problems }) => {
+  let fail = true;
+  await page.route("**/api/recommendations", (r) => (fail ? r.fulfill({ status: 500, json: { error: { code: "server_error", message: "Something went wrong on our side. Try again.", requestId: "x" } } }) : r.continue()));
+  await planFor(page);
+  await expect(page.getByRole("heading", { name: "We couldn't make a plan" })).toBeVisible();
+  fail = false;
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.locator("article")).toBeVisible();
+  problems.length = 0; // Chromium logs the 500 we caused on purpose.
+});
+
+test("changes city after a search, and starts fresh from the home page", async ({ page }) => {
+  await planFor(page);
+  await expect(page.getByText("5 people near C-Scheme, Jaipur")).toBeVisible();
+  await page.getByRole("button", { name: "Change city or area" }).click();
+  const sheet = page.getByRole("dialog");
+  await sheet.getByRole("radio", { name: "Ahmedabad", exact: true }).check();
+  await expect(sheet.getByRole("button", { name: "Update the plan" })).toBeDisabled();
+  await sheet.getByRole("radio", { name: "Bodakdev" }).check();
+  await sheet.getByRole("button", { name: "Update the plan" }).click();
+  await expect(page.getByText("5 people near Bodakdev, Ahmedabad")).toBeVisible();
+  await page.getByRole("link", { name: "Chal Mithu" }).click();
+  await page.getByRole("link", { name: "Plan my last-minute outing" }).click();
+  await expect(page.getByRole("heading", { name: "Who and where" })).toBeVisible();
+});
+
+test("plans what was asked for, and downloads it as a PDF", async ({ page }) => {
+  await planFor(page);
+  await page.getByRole("button", { name: "Refine" }).click();
+  const sheet = page.getByRole("dialog");
+  await sheet.getByText("Pick exact activities").click();
+  await sheet.getByRole("checkbox", { name: "Bowling" }).check();
+  await sheet.getByRole("button", { name: "Update the plan" }).click();
+  await expect(page.getByRole("heading", { level: 2 })).toContainText("Bowling, then");
+  const file = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download PDF" }).click();
+  const got = await file;
+  expect(got.suggestedFilename()).toMatch(/^chal-mithu-plan-/);
+  expect(readFileSync(await got.path()).subarray(0, 5).toString()).toBe("%PDF-");
+});
+
+test("finds any Indian city from the dropdown, by keyboard", async ({ page }) => {
+  await page.goto("/plan");
+  const box = page.getByRole("combobox", { name: "Search for a city" });
+  await box.click();
+  await expect(page.getByRole("option").first()).toBeVisible();
+  await axe(page);
+  await box.fill("vizag");
+  await expect(page.getByRole("option").first()).toHaveText("Visakhapatnam, Andhra Pradesh");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(box).toHaveValue("Visakhapatnam, Andhra Pradesh");
+  await expect(page.getByText("Starting from the centre of Visakhapatnam.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Continue" })).toBeEnabled();
+  await box.fill("zzzz");
+  await expect(page.getByText("No city by that name.", { exact: false })).toBeVisible();
+});
+
+test("uses a rough location only when asked, and rounds it first", async ({ page, context }) => {
+  await context.grantPermissions(["geolocation"]);
+  await context.setGeolocation({ latitude: 24.585445, longitude: 73.712479 });
+  await page.goto("/plan");
+  await page.getByRole("button", { name: "Use my location" }).click();
+  await expect(page.getByText("Starting from your location, Udaipur.")).toBeVisible();
+  const sent = page.waitForRequest("**/api/recommendations");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("checkbox", { name: /Easygoing/ }).check();
+  for (let i = 0; i < 2; i++) await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Make our plan" }).click();
+  expect((await sent).postDataJSON()).toMatchObject({ city: "udaipur-rj", locality: "here", near: { lat: 24.59, lng: 73.71 } });
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+});
+
+test("credits TMDB with its own logo, smaller than ours", async ({ page }) => {
+  await page.goto("/privacy#credits");
+  await expect(page.getByText("This product uses the TMDB API but is not endorsed or certified by TMDB.")).toBeVisible();
+  const logo = page.getByAltText("TMDB, opens in a new tab");
+  expect(await logo.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
+  const [tmdb, ours] = [await logo.boundingBox(), await page.getByRole("link", { name: "Chal Mithu" }).boundingBox()];
+  expect(tmdb!.width * tmdb!.height).toBeLessThan(ours!.width * ours!.height);
+  await axe(page);
+});

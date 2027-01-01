@@ -1,0 +1,72 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #eef2e0;
+  --color-sheet: #fdfdf5;
+  --color-ink: #17301f;
+  --color-ink-soft: #4a6051;
+  --color-leaf: #1b7541;
+  --color-leaf-dark: #125a30;
+  --color-moss: #17603a;
+  --color-fern: #b5dba0;
+  --color-lime: #a9db6c;
+  --color-lime-soft: #e1f2c6;
+  --color-mint: #cfeccb;
+  --color-rule: #b4c3a2;
+  --color-marker: #ffe066;
+  --color-beak: #c5353a;
+  --font-display: "Gabarito Variable", system-ui, sans-serif;
+  --font-sans: "Instrument Sans Variable", system-ui, sans-serif;
+  --font-hand: "Kalam", "Gabarito Variable", cursive;
+}
+
+@layer base {
+  html { background: var(--color-paper) url("/paper.svg"); color: var(--color-ink); -webkit-text-size-adjust: 100%; }
+  body { font-family: var(--font-sans); font-size: 1rem; line-height: 1.5; }
+  h1, h2, h3 { font-family: var(--font-display); font-weight: 800; line-height: 1.04; letter-spacing: -0.02em; text-wrap: balance; }
+  :focus-visible { outline: 3px solid var(--color-leaf); outline-offset: 3px; border-radius: 4px; }
+  button, summary, label { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+}
+
+@layer components {
+  .grain { background-image: url("/paper.svg"); }
+  /* A sheet of paper: square corners, a soft lift, no hard outline. */
+  .paper-card { background-color: var(--color-sheet); background-image: url("/paper.svg"); border-radius: 3px; box-shadow: 0 1px 1px rgb(23 48 31 / 0.25), 0 6px 14px -6px rgb(23 48 31 / 0.35); }
+  /* Held down with a strip of washi tape. */
+  .taped { position: relative; }
+  .taped::before { content: ""; position: absolute; top: -13px; left: 50%; width: 104px; height: 26px; margin-left: -52px; rotate: -2deg; opacity: 0.92;
+    background: repeating-linear-gradient(115deg, var(--color-lime) 0 9px, var(--color-fern) 9px 18px); clip-path: polygon(0 0, 3% 20%, 0 40%, 3% 60%, 0 80%, 3% 100%, 97% 100%, 100% 80%, 97% 60%, 100% 40%, 97% 20%, 100% 0); }
+  /* Edges that look drawn with a pen. */
+  .drawn { border-radius: 14px 5px 12px 6px / 6px 13px 5px 14px; }
+  .hand { font-family: var(--font-hand); }
+  .press:active:not(:disabled) { transform: translateY(2px); }
+  .sticker { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.15rem 0.6rem 0; border-radius: 3px; font-family: var(--font-hand); font-weight: 700; box-shadow: 0 1px 2px rgb(23 48 31 / 0.35); }
+
+  /* The time rail: the plan is read down it, from leaving to finishing. */
+  .rail { display: grid; grid-template-columns: 4.75rem 1fr; }
+  .rail > .rail-time { font-family: var(--font-hand); font-weight: 700; padding-top: 0.15rem; }
+  .rail > .rail-stop { position: relative; border-left: 2px dashed var(--color-ink); padding: 0 0 1.75rem 1.25rem; }
+  .rail > .rail-stop::before { content: ""; position: absolute; left: -9px; top: 0.35rem; width: 16px; height: 16px; border-radius: 50%; background: var(--color-lime); border: 2px solid var(--color-ink); }
+  .rail > .rail-stop:last-child { border-left-color: transparent; padding-bottom: 0; }
+
+  meter { width: 100%; height: 0.5rem; background: var(--color-rule); border: 0; border-radius: 99px; overflow: hidden; }
+  meter::-webkit-meter-bar { background: var(--color-rule); border: 0; height: 0.5rem; }
+  meter::-webkit-meter-optimum-value { background: var(--color-leaf); }
+  meter::-moz-meter-bar { background: var(--color-leaf); }
+
+  dialog.sheet { margin: auto auto 0; width: 100%; max-width: 100%; max-height: 88dvh; overflow: hidden; border-radius: 10px 10px 0 0; background: var(--color-sheet); color: var(--color-ink); }
+  dialog.sheet::backdrop { background: rgb(23 48 31 / 0.6); }
+  dialog.sheet[open] { display: flex; flex-direction: column; animation: sheet-in 0.22s ease-out; }
+  @media (min-width: 48rem) { dialog.sheet { margin: auto; max-width: 34rem; border-radius: 10px; } }
+
+  /* Opening moment: Mithu on a paper cover that lifts away. It never blocks a tap. */
+  .cover { position: fixed; inset: 0; z-index: 50; display: grid; place-content: center; justify-items: center; gap: 1rem; pointer-events: none; background: var(--color-lime) url("/paper.svg"); box-shadow: 0 12px 30px rgb(23 48 31 / 0.5); animation: lift 0.55s cubic-bezier(0.7, 0, 0.8, 0.4) 0.95s forwards; }
+  .cover > * { animation: hop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
+  .nod { transform-origin: 55% 90%; animation: nod 0.5s ease-in-out 1.6s 2; }
+}
+@keyframes sheet-in { from { transform: translateY(2rem); } }
+@keyframes lift { to { transform: translateY(-105%); visibility: hidden; } }
+@keyframes hop { from { transform: translateY(40px) scale(0.8); } }
+@keyframes nod { 50% { transform: rotate(-7deg); } }
+@media (prefers-reduced-motion: reduce) { .cover { display: none; } *, ::before, ::after { animation: none !important; transition: none !important; } }

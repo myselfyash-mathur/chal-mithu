@@ -1,0 +1,95 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "chal-mithu",
+	"main": "worker.ts",
+	"compatibility_date": "2026-12-15",
+	// global_fetch_strictly_public: outbound requests can only go over the public internet.
+	"compatibility_flags": [
+		"nodejs_compat",
+		"global_fetch_strictly_public"
+	],
+	"assets": {
+		"directory": ".open-next/assets",
+		"binding": "ASSETS"
+	},
+	"workers_dev": true,
+	"preview_urls": false,
+	"observability": {
+		"enabled": true
+	},
+	"triggers": {
+		"crons": [
+			"41 20 * * *"
+		]
+	},
+	// Public settings only. Keys and secrets never go in this file: use "wrangler secret put".
+	"vars": {
+		// Change this to your real address, with no slash at the end.
+		"APP_ORIGIN": "https://chal-mithu.mthr-frank-708.workers.dev"
+	},
+	// Replace database_id with the one "wrangler d1 create chal-mithu" prints.
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "chal-mithu",
+			"database_id": "00000000-0000-0000-0000-000000000000",
+			"migrations_dir": "migrations"
+		},
+		{
+			"binding": "chal_mithu",
+			"database_name": "chal-mithu",
+			"database_id": "4b2af48e-a0c5-405c-aa9a-5e7b332bb5fd"
+		}
+	],
+	// Keep in step with LIMITS in src/lib/security/rate-limit.ts. A unit test checks.
+	"ratelimits": [
+		{
+			"name": "RL_PAGE",
+			"namespace_id": "4101",
+			"simple": {
+				"limit": 240,
+				"period": 60
+			}
+		},
+		{
+			"name": "RL_POSTER",
+			"namespace_id": "4102",
+			"simple": {
+				"limit": 300,
+				"period": 60
+			}
+		},
+		{
+			"name": "RL_RECOMMEND_IP",
+			"namespace_id": "4103",
+			"simple": {
+				"limit": 40,
+				"period": 60
+			}
+		},
+		{
+			"name": "RL_RECOMMEND_SESSION",
+			"namespace_id": "4104",
+			"simple": {
+				"limit": 12,
+				"period": 60
+			}
+		},
+		{
+			"name": "RL_WRITE_IP",
+			"namespace_id": "4105",
+			"simple": {
+				"limit": 40,
+				"period": 60
+			}
+		},
+		{
+			"name": "RL_WRITE_SESSION",
+			"namespace_id": "4106",
+			"simple": {
+				"limit": 20,
+				"period": 60
+			}
+		}
+	]
+}

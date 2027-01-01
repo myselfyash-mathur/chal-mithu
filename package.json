@@ -1,0 +1,64 @@
+{
+  "name": "chal-mithu",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "build:worker": "node scripts/preflight.mjs build && opennextjs-cloudflare build",
+    "preview": "npm run build:worker && npm run db:local && wrangler dev --port 3000",
+    "deploy": "node scripts/preflight.mjs deploy && npm run check && npm audit --audit-level=high && npm run build:worker && npm run db:remote && opennextjs-cloudflare deploy",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "check": "npm run lint && npm run typecheck && npm test",
+    "db:local": "wrangler d1 migrations apply chal-mithu --local",
+    "db:remote": "wrangler d1 migrations apply chal-mithu --remote",
+    "links": "tsx scripts/print-links.ts"
+  },
+  "dependencies": {
+    "@fontsource-variable/gabarito": "6.0.1",
+    "@fontsource-variable/instrument-sans": "6.0.1",
+    "@fontsource/kalam": "6.0.0",
+    "class-variance-authority": "0.7.1",
+    "clsx": "2.1.1",
+    "lucide-react": "1.98.0",
+    "next": "16.5.3",
+    "pdf-lib": "1.17.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "server-only": "0.0.1",
+    "tailwind-merge": "3.7.3",
+    "zod": "4.6.7",
+    "zustand": "5.1.1"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.10.0",
+    "@eslint/eslintrc": "^3.3.0",
+    "@playwright/test": "1.66.1",
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/node": "22.20.8",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.5.3",
+    "tailwindcss": "4.3.5",
+    "tsx": "^4.20.0",
+    "typescript": "5.9.3",
+    "vitest": "4.1.12",
+    "@opennextjs/cloudflare": "1.21.2",
+    "wrangler": "4.177.0",
+    "@cloudflare/workers-types": "^5.20261106.1"
+  },
+  "overrides": {
+    "ws": "8.23.4",
+    "terser": "5.51.4",
+    "postcss": "8.5.35",
+    "glob": "15.0.14"
+  }
+}
