@@ -7,7 +7,11 @@ export type Personality = z.infer<typeof PersonalitySchema>;
 export const BUDGETS = [300, 600, 1000, 2000, 3500] as const;
 export const DURATIONS = [2, 3, 4, 6] as const;
 export const RADII = [3, 5, 10, 20] as const;
-export const STARTS = ["now", "1h", "2h", "3h"] as const;
+/** Fixed times on the next day out. Before 5 am that is later the same date. */
+export const LATER_STARTS = ["next_morning", "next_afternoon", "next_evening"] as const;
+export type LaterStart = (typeof LATER_STARTS)[number];
+export const STARTS = ["now", "1h", "2h", "3h", ...LATER_STARTS] as const;
+export const isLater = (s: (typeof STARTS)[number]): s is LaterStart => (LATER_STARTS as readonly string[]).includes(s);
 export const SETTINGS = ["indoor", "outdoor", "either"] as const;
 export const ENERGIES = ["chill", "balanced", "high"] as const;
 export const VIBES = ["talk", "laugh", "compete", "discover", "celebrate"] as const;

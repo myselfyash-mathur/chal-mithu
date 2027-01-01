@@ -2,7 +2,7 @@ import "server-only";
 import { createHash, randomUUID } from "node:crypto";
 import { startOf } from "@/lib/catalog/cities";
 import { getKind, isFoodKind, visitMinutes } from "@/lib/catalog/kinds";
-import type { Kind } from "@/lib/contracts/enums";
+import { isLater, LATER_STARTS, type Kind } from "@/lib/contracts/enums";
 import type { PlanRequest } from "@/lib/contracts/plan-request";
 import { PlanOptionSchema, PlanResponseSchema, type PlanItem, type PlanOption, type PlanResponse } from "@/lib/contracts/plan-response";
 import type { ActivityProvider, ActivityResult } from "@/lib/contracts/provider";
@@ -22,14 +22,14 @@ export type Deps = { providers: Providers; kv: Kv; explainer: Explainer | null; 
 /** Ranked, best first. The first one is the plan's venue. */
 type Venues = Map<Kind, ActivityResult[]>;
 const top = (v: Venues, k: Kind) => v.get(k)?.[0] ?? null;
-type Core = Pick<PlanResponse, "options" | "choices" | "notices" | "attributions">;
+type Core = Pick<PlanResponse, "options" | "choices" | "later" | "notices" | "attributions">;
 
 export async function recommend(r: PlanRequest, deps: Deps): Promise<PlanResponse> {
   const now = deps.now();
   const bucket = Math.floor(now.getTime() / 300_000);
   // Adding or removing a data source must not serve answers made without it.
   const sources = [...deps.providers.activityVenues, ...deps.providers.foodVenues].map((p): string => p.id).concat(deps.providers.tmdb.canSearch ? ["tmdb"] : []);
-  const cacheKey = `rec2:${createHash("sha256").update(JSON.stringify([r, bucket, sources])).digest("hex")}`;
+  const cacheKey = `rec3:${createHash("sha256").update(JSON.stringify([r, bucket, sources])).digest("hex")}`;
   const envelope = (core: Core) =>
     PlanResponseSchema.parse({ ...core, planId: randomUUID(), generatedAt: now.toISOString(), canSave: deps.canSave });
 
@@ -77,6 +77,8 @@ async function plan(r: PlanRequest, deps: Deps, now: Date): Promise<{ core: Core
         if (res.reason !== "skipped") failed = true;
         continue;
       }
+      // "Open now" says nothing about tomorrow.
+      if (isLater(r.startsIn)) for (const v of res.value) v.openNow = null;
       // A listing title that reads like an attack is not one we want to show.
       const clean = res.value.filter((v) => !reportInjection("venue_name", v.name, deps.requestId));
       if (source.cacheable) await deps.kv.set(key, JSON.stringify(clean), 86_400);
@@ -144,7 +146,7 @@ async function plan(r: PlanRequest, deps: Deps, now: Date): Promise<{ core: Core
   if (wantMissed) notices.push("want_no_fit");
   if (looped) notices.push("shuffle_looped");
   return {
-    core: { options, choices: choicesFor(r, now, closed), notices, attributions: [...(["google", "geoapify"] as const).filter((id) => sources.has(id)), ...(items.some((x) => x.titles.length) ? (["tmdb"] as const) : [])] },
+    core: { options, choices: choicesFor(r, now, closed), later: options.length ? [] : LATER_STARTS.filter((startsIn) => startsIn !== r.startsIn && choicesFor({ ...r, startsIn }, now).length > 0), notices, attributions: [...(["google", "geoapify"] as const).filter((id) => sources.has(id)), ...(items.some((x) => x.titles.length) ? (["tmdb"] as const) : [])] },
     cacheable: !uncacheable,
   };
 }

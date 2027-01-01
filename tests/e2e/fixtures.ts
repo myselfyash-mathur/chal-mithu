@@ -16,8 +16,10 @@ export const test = base.extend<{ problems: string[] }>({
 });
 export { expect };
 
+/** A leaving time when things are open, so these tests pass at any hour. */
+export const AFTERNOON = "3 pm";
 export async function pick(page: Page, ...names: string[]) {
-  for (const name of names) await page.getByRole("radio", { name, exact: true }).check();
+  for (const name of names) await page.getByRole("radio", name === AFTERNOON ? { name: /^(Today|Tomorrow), 3 pm$/ } : { name, exact: true }).check();
 }
 
 export async function planFor(page: Page) {
@@ -32,7 +34,7 @@ export async function planFor(page: Page) {
   await page.getByRole("radiogroup", { name: "How many are foodies?" }).getByRole("radio", { name: "Half" }).check();
   await pick(page, "Somewhere between", "Catch up");
   await page.getByRole("button", { name: "Continue" }).click();
-  await pick(page, "₹2,000", "Right now", "6 hours", "5 km", "Either");
+  await pick(page, "₹2,000", AFTERNOON, "6 hours", "5 km", "Either");
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("button", { name: "Make our plan" }).click();
 }

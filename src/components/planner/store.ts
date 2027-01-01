@@ -45,6 +45,8 @@ type State = {
   select: (i: number) => void;
   generate: () => Promise<void>;
   shuffle: () => Promise<void>;
+  /** Same answers, another leaving time. */
+  leaveAt: (startsIn: PlanRequestInput["startsIn"]) => Promise<void>;
   choose: (pick: MenuPick) => Promise<void>;
   startOver: () => void;
 };
@@ -79,6 +81,7 @@ export const usePlanner = create<State>((set, get) => {
       }));
       return run();
     },
+    leaveAt: (startsIn) => (set((s) => ({ draft: { ...s.draft, startsIn }, seen: [], shuffles: 0 })), run()),
     /** Swaps the plan for one made around the pick. The plan on screen stays until the new one is ready, and stays if it fails. */
     choose: async (pick) => {
       const { madeFor, top, pick: before } = get();

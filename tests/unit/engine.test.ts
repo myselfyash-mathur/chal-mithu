@@ -1,3 +1,4 @@
+import { istMinutes, leaveAt } from "@/lib/engine/clock";
 import { describe, expect, it } from "vitest";
 import { getKind } from "@/lib/catalog/kinds";
 import { CITY_IDS, getCity } from "@/lib/catalog/cities";
@@ -63,7 +64,7 @@ describe("every plan, over 4,000 varied requests", () => {
       const now = new Date(evening.getTime() + pick([-9, -6, -3, 0, 2, 4]) * 3_600_000);
       const res = await recommend(r, deps({}, { now: () => now }));
       expect(PlanResponseSchema.safeParse(res).success).toBe(true);
-      const leaving = (now.getUTCHours() + 5.5 + { now: 0, "1h": 1, "2h": 2, "3h": 3 }[r.startsIn]) % 24;
+      const leaving = istMinutes(leaveAt(now, r.startsIn)) / 60;
       const sociable = leaving >= 11 && leaving <= 20.5 && r.groupSize <= 14;
       if (sociable) daytime++;
       if (res.options.length === 0) {

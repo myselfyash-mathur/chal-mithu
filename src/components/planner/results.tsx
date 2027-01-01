@@ -3,7 +3,7 @@ import { Bookmark, ListFilter, MapPin, Shuffle, SlidersHorizontal } from "lucide
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Credits } from "@/components/cards";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Choice } from "@/components/ui/choice";
 import { Sheet } from "@/components/ui/sheet";
 import type { ActivityKind, FoodKind } from "@/lib/contracts/enums";
@@ -17,6 +17,7 @@ import { EnergyFields, LimitFields, PlaceFields, WantFields } from "./fields";
 import { Loading, Message, Note } from "./status";
 import { PlanCard } from "./plan-card";
 import { NO_FILTERS, SideMenu } from "./side-menu";
+import { startLabel } from "./labels";
 import { missing, usePlanner, type Draft, type MenuPick } from "./store";
 
 const NOTICE: Record<PlanResponse["notices"][number], string> = {
@@ -29,7 +30,7 @@ const NOTICE: Record<PlanResponse["notices"][number], string> = {
 };
 
 export function Results() {
-  const { status, result, error, selected, select, shuffle, startOver, generate, choose, pick, swapping, swapError, top } = usePlanner();
+  const { status, result, error, selected, select, shuffle, startOver, generate, leaveAt, choose, pick, swapping, swapError, top } = usePlanner();
   const [browsing, setBrowsing] = useState(false);
   const [filters, setFilters] = useState(NO_FILTERS);
   const plan = useRef<HTMLDivElement>(null);
@@ -53,6 +54,14 @@ export function Results() {
       <Message heading={heading} title="We couldn't make a plan" body={error?.message ?? "Something went wrong. Try again."}>
         <Button onClick={() => void generate()}>Try again</Button>
         <Button variant="outline" onClick={() => setRefining(true)}>Refine</Button>{sheet}
+      </Message>
+    );
+  if (result.options.length === 0 && result.later.length > 0)
+    return (
+      <Message heading={heading} title="Most places are shut at this hour" body="Your answers are fine, it's just the time. Plan for when things open, or make a night of it at home.">
+        {result.later.map((s, i) => <Button key={s} variant={i === 0 ? undefined : "outline"} onClick={() => void leaveAt(s)}>{startLabel(s)}</Button>)}
+        <Link href="/stay-in" className={buttonVariants({ variant: "outline" })}>Stay in instead</Link>
+        <Button variant="quiet" onClick={() => setRefining(true)}>Edit answers</Button>{sheet}
       </Message>
     );
   if (result.options.length === 0)

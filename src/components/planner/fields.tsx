@@ -5,7 +5,7 @@ import { ACTIVITIES } from "@/lib/catalog/kinds";
 import { ACTIVITY_KINDS, BUDGETS, DURATIONS, ENERGIES, GROUP_MAX, GROUP_MIN, RADII, SETTINGS, STARTS, VIBES, WANTS, type ActivityKind } from "@/lib/contracts/enums";
 import { inr } from "@/lib/utils";
 import { CityPicker } from "./city-picker";
-import { ENERGY_LABEL, SETTING_LABEL, START_LABEL, VIBE_LABEL, WANT_LABEL } from "./labels";
+import { ENERGY_LABEL, SETTING_LABEL, startLabel, VIBE_LABEL, WANT_LABEL } from "./labels";
 import type { Draft } from "./store";
 
 type Props = { value: Draft; set: (p: Partial<Draft>) => void; id: string };
@@ -30,7 +30,7 @@ export function LimitFields({ value, set, id }: Props) {
         {BUDGETS.map((b) => <Choice key={b} name={`${id}-budget`} value={b} checked={value.budgetPerPerson === b} onChange={() => set({ budgetPerPerson: b })}>{inr(b)}</Choice>)}
       </Field>
       <Field legend="When can you leave?">
-        {STARTS.map((s) => <Choice key={s} name={`${id}-start`} value={s} checked={value.startsIn === s} onChange={() => set({ startsIn: s })}>{START_LABEL[s]}</Choice>)}
+        {STARTS.map((s) => <Choice key={s} name={`${id}-start`} value={s} checked={value.startsIn === s} onChange={() => set({ startsIn: s })}>{startLabel(s)}</Choice>)}
       </Field>
       <Field legend="How long have you got?">
         {DURATIONS.map((d) => <Choice key={d} name={`${id}-duration`} value={d} checked={value.durationHours === d} onChange={() => set({ durationHours: d })}>{d} hours</Choice>)}

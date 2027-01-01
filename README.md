@@ -37,7 +37,7 @@ Follow [docs/DEPLOY.md](docs/DEPLOY.md). It covers Cloudflare, step by step, and
 | `npm run deploy` | Checks everything, updates the database and deploys |
 | `npm run links` | Prints partner links, to check by hand |
 
-The planner browser tests skip themselves between 9 pm and 7 am India time, because few activities are open then.
+The planner browser tests plan for the next afternoon, so they pass at any hour.
 
 ## Keys
 

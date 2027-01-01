@@ -3,7 +3,7 @@ import { LinkButton } from "@/components/link-button";
 import { routeLink } from "@/lib/security/links";
 import { CRITERIA, type PlanItem, type PlanOption } from "@/lib/contracts/plan-response";
 import type { Picks } from "@/lib/plans/pick";
-import { clock } from "@/lib/format";
+import { clock, dayMonth } from "@/lib/format";
 import { inr } from "@/lib/utils";
 import { CRITERION_LABEL } from "./labels";
 
@@ -36,6 +36,7 @@ export function PlanCard({ option: o, picks, onPick }: { option: PlanOption; pic
           </div>
         </dl>
 
+        <p className="hand mb-4 text-xl font-bold">{dayMonth(o.schedule.leave)}</p>
         <div className="rail">
           <div className="rail-time">{clock(o.schedule.leave)}</div>
           <div className="rail-stop"><p className="font-display text-lg font-semibold">Leave</p></div>

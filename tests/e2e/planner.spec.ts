@@ -2,12 +2,7 @@ import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { isAllowedLink } from "../../src/lib/security/links";
-import { expect, pick, planFor, test } from "./fixtures";
-
-// Fixed server time isn't possible from here, so tests that need a plan accept either outcome only
-// when it is the middle of the night in India.
-const indiaHour = (new Date().getUTCHours() + 5.5) % 24;
-test.skip(indiaHour >= 21 || indiaHour < 7, "Few things are open in India now; run between 7 am and 9 pm IST");
+import { AFTERNOON, expect, pick, planFor, test } from "./fixtures";
 
 const noSidewaysScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 const axe = async (page: Page) => {
@@ -74,7 +69,7 @@ test("chooses nothing for people, and asks for each answer", async ({ page }) =>
   await pick(page, "Compete");
   await next.click();
   await untouched();
-  for (const [ask, answer] of [["Choose a budget.", "₹600"], ["Choose when you can leave.", "In 1 hour"], ["Choose how long you've got.", "3 hours"], ["Choose how far you'll travel.", "20 km"], ["Choose indoor or outdoor.", "Indoor"]] as const) {
+  for (const [ask, answer] of [["Choose a budget.", "₹600"], ["Choose when you can leave.", AFTERNOON], ["Choose how long you've got.", "3 hours"], ["Choose how far you'll travel.", "20 km"], ["Choose indoor or outdoor.", "Indoor"]] as const) {
     await expect(next).toBeDisabled();
     await expect(page.getByText(ask)).toBeVisible();
     await pick(page, answer);
@@ -133,7 +128,9 @@ test("can be completed with the keyboard alone", async ({ page, isMobile }) => {
   await choose("Easygoing", "A few", "Take it easy", "Catch up");
   await tabTo("Continue");
   await page.keyboard.press("Enter");
-  await choose("₹300", "Right now", "2 hours", "3 km", "Indoor");
+  await choose("₹300", "Right now");
+  for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowDown"); // on to the afternoon
+  await choose("2 hours", "3 km", "Indoor");
   await page.keyboard.press("ArrowLeft"); // arrows move within a group, here round to Either
   await tabTo("Continue");
   await page.keyboard.press("Enter");
@@ -244,7 +241,7 @@ test("uses a rough location only when asked, and rounds it first", async ({ page
   await page.getByRole("checkbox", { name: /Easygoing/ }).check();
   await pick(page, "Most", "Take it easy", "Catch up");
   await page.getByRole("button", { name: "Continue" }).click();
-  await pick(page, "₹1,000", "Right now", "4 hours", "5 km", "Either");
+  await pick(page, "₹1,000", AFTERNOON, "4 hours", "5 km", "Either");
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("button", { name: "Make our plan" }).click();
   expect((await sent).postDataJSON()).toMatchObject({ city: "udaipur-rj", locality: "here", near: { lat: 24.59, lng: 73.71 } });
@@ -279,7 +276,7 @@ test("offers every area of a city, and plans from the one picked", async ({ page
   await page.getByRole("checkbox", { name: /Easygoing/ }).check();
   await pick(page, "Most", "Take it easy", "Catch up");
   await page.getByRole("button", { name: "Continue" }).click();
-  await pick(page, "₹1,000", "Right now", "4 hours", "5 km", "Either");
+  await pick(page, "₹1,000", AFTERNOON, "4 hours", "5 km", "Either");
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByText("2 people near Jhotwara, Jaipur")).toBeVisible();
   await page.getByRole("button", { name: "Make our plan" }).click();
@@ -323,4 +320,22 @@ test("browses everything that fits from the side menu", async ({ page, isMobile,
   await open();
   await menu.getByRole("button", { name: "Back to our top picks" }).click();
   await expect(title).toHaveText(before);
+});
+
+test("blames the hour when everything is shut, and plans for later in one tap", async ({ page }) => {
+  let shut = true;
+  await page.route("**/api/recommendations", async (r) => {
+    if (!shut) return r.continue();
+    shut = false;
+    const real = await (await r.fetch()).json();
+    await r.fulfill({ json: { ...real, options: [], choices: [], notices: ["no_match"], later: ["next_morning", "next_afternoon", "next_evening"] } });
+  });
+  await planFor(page);
+  await expect(page.getByRole("heading", { name: "Most places are shut at this hour" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Stay in instead" })).toBeVisible();
+  await axe(page);
+  const sent = page.waitForRequest("**/api/recommendations");
+  await page.getByRole("button", { name: /^(Today|Tomorrow), 11 am$/ }).click();
+  expect((await sent).postDataJSON()).toMatchObject({ startsIn: "next_morning", groupSize: 5 });
+  await expect(page.locator("article").getByText("11:00 am")).toBeVisible();
 });

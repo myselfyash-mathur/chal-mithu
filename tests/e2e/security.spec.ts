@@ -64,8 +64,8 @@ test("the recommendation endpoint is rate limited", async ({ request, baseURL })
 
 test("one session cannot save another session's plan", async ({ request, playwright, baseURL, extraHTTPHeaders }) => {
   const headers = { origin: baseURL! };
-  const plan = await (await request.post(url, { data: { ...body, startsIn: "1h", durationHours: 6 }, headers })).json();
-  test.skip(plan.options.length === 0, "Nothing open at this hour");
+  const plan = await (await request.post(url, { data: { ...body, startsIn: "next_afternoon", durationHours: 6 }, headers })).json();
+  expect(plan.options.length).toBeGreaterThan(0);
   const other = await playwright.request.newContext({ baseURL, extraHTTPHeaders });
   const data = { planId: plan.planId, optionId: plan.options[0].id };
   expect((await other.post("/api/plans", { data, headers })).status()).toBe(404);

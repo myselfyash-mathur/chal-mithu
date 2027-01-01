@@ -7,7 +7,7 @@ import { ACTIVITIES } from "@/lib/catalog/kinds";
 import { PERSONALITIES } from "@/lib/contracts/enums";
 import { cn, inr } from "@/lib/utils";
 import { EnergyFields, LimitFields, PlaceFields, WantFields } from "./fields";
-import { ENERGY_LABEL, PEOPLE_CARDS, SETTING_LABEL, START_LABEL, VIBE_LABEL, WEIGHT_LABEL } from "./labels";
+import { ENERGY_LABEL, PEOPLE_CARDS, SETTING_LABEL, startLabel, VIBE_LABEL, WEIGHT_LABEL } from "./labels";
 import { missing, usePlanner } from "./store";
 
 const TITLES = { 1: "Who and where", 2: "What's the group like?", 3: "Pick and set limits", 4: "Check and go" } as const;
@@ -99,7 +99,7 @@ function Review() {
       <Row label="The group" onEdit={() => go(2)}>{people.join(", ")}<br />{ENERGY_LABEL[energy]}; {VIBE_LABEL[vibe].toLowerCase()}</Row>
       <Row label="What you fancy" onEdit={() => go(3)}>{draft.want?.length ? draft.want.map((k) => ACTIVITIES[k].title).join(", ") : "Surprise us"}</Row>
       <Row label="The limits" onEdit={() => go(3)}>
-        Up to {inr(budgetPerPerson)} each, leaving {START_LABEL[startsIn].toLowerCase()} for {draft.durationHours} hours<br />
+        Up to {inr(budgetPerPerson)} each, leaving {startLabel(startsIn).replace(/^./, (c) => c.toLowerCase())} for {draft.durationHours} hours<br />
         Within {draft.radiusKm} km; {setting === "either" ? "indoor or outdoor" : SETTING_LABEL[setting].toLowerCase()}
       </Row>
     </div>

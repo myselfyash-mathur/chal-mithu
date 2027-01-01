@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ActivityKindSchema, FoodKindSchema, KindSchema, ProviderIdSchema } from "./enums";
+import { ActivityKindSchema, FoodKindSchema, LATER_STARTS, KindSchema, ProviderIdSchema } from "./enums";
 import { LinkSchema } from "./link";
 import { TitleSchema } from "./watch";
 
@@ -76,6 +76,8 @@ export const PlanResponseSchema = z.strictObject({
   generatedAt: z.iso.datetime(),
   options: z.array(PlanOptionSchema).max(3),
   choices: z.array(ChoiceSchema).max(24),
+  /** When nothing fits only because of the hour: the times that would work. */
+  later: z.array(z.enum(LATER_STARTS)),
   notices: z.array(z.enum(NOTICES)),
   attributions: z.array(z.enum(["google", "geoapify", "tmdb"])),
   canSave: z.boolean(),
